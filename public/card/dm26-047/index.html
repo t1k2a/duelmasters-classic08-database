@@ -838,8 +838,8 @@ body {
   <div id="toast" role="status" aria-live="polite" aria-atomic="true" class="toast-msg"></div>
   <script>
 function shareCard() {
-  var url = "https://t1k2a.github.io/duelmasters-classic08-database/card/dm26-047/";
-  var title = "無頼電脳スプラッシュアックス - デュエルマスターズ クラシック08";
+  const url = "https://t1k2a.github.io/duelmasters-classic08-database/card/dm26-047/";
+  const title = "無頼電脳スプラッシュアックス - デュエルマスターズ クラシック08";
   if (navigator.share) {
     navigator.share({ title: title, text: title, url: url })
       .then(function () { showToast('共有しました'); })
@@ -857,7 +857,7 @@ function shareCard() {
     .catch(function () { showToast('コピーに失敗しました'); });
 }
 function showToast(msg) {
-  var t = document.getElementById('toast');
+  const t = document.getElementById('toast');
   if (!t) return;
   // display:none だとライブリージョンがアクセシビリティツリーから外れ、
   // textContent の更新が支援技術に通知されない。opacity で視覚的にのみ隠す。

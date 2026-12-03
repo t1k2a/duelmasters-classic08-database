@@ -841,8 +841,8 @@ G・リンク《龍神ヘヴィ》または《破壊神デス》の右横
   <div id="toast" role="status" aria-live="polite" aria-atomic="true" class="toast-msg"></div>
   <script>
 function shareCard() {
-  var url = "https://t1k2a.github.io/duelmasters-classic08-database/card/dmc40-006/";
-  var title = "龍神メタル - デュエルマスターズ クラシック08";
+  const url = "https://t1k2a.github.io/duelmasters-classic08-database/card/dmc40-006/";
+  const title = "龍神メタル - デュエルマスターズ クラシック08";
   if (navigator.share) {
     navigator.share({ title: title, text: title, url: url })
       .then(function () { showToast('共有しました'); })
@@ -860,7 +860,7 @@ function shareCard() {
     .catch(function () { showToast('コピーに失敗しました'); });
 }
 function showToast(msg) {
-  var t = document.getElementById('toast');
+  const t = document.getElementById('toast');
   if (!t) return;
   // display:none だとライブリージョンがアクセシビリティツリーから外れ、
   // textContent の更新が支援技術に通知されない。opacity で視覚的にのみ隠す。
