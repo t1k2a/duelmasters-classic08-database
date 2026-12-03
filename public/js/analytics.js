@@ -22,9 +22,9 @@
 
   // 測定IDは js/analytics-config.js（ビルド時に env から生成、gitignore対象）が
   // window.__GA_ID__ にセットする。ソースには直書きしない。
-  var MEASUREMENT_ID = (typeof window !== 'undefined' && window.__GA_ID__) || ''
-  var PLACEHOLDER = 'G-XXXXXXXXXX'
-  var CONSENT_KEY = 'ga-consent' // 'granted' | 'denied'
+  const MEASUREMENT_ID = (typeof window !== 'undefined' && window.__GA_ID__) || ''
+  const PLACEHOLDER = 'G-XXXXXXXXXX'
+  const CONSENT_KEY = 'ga-consent' // 'granted' | 'denied'
 
   // 検証用の計測停止は、アプリ・カード・レシピの画面を移動しても同じタブ内で維持する。
   // ?analytics=on は停止指定だけを解除し、同意やローカルアクセスの除外条件は変えない。
@@ -110,7 +110,7 @@
 
   // 成長ファネル用イベントは、名前や自由入力を送らないよう
   // イベントごとの許可パラメータだけに正規化する。
-  var GROWTH_EVENT_PARAMS = {
+  const GROWTH_EVENT_PARAMS = {
     view_card_detail: ['card_id'],
     add_to_deck: ['card_id', 'card_count'],
     copy_deck: ['content_id', 'card_count', 'entry_point'],
@@ -120,8 +120,8 @@
     pwa_install_prompt: [],
     pwa_install: [],
   }
-  var GROWTH_SHARE_METHODS = ['x', 'web_share', 'image_download']
-  var GROWTH_DESTINATION_TYPES = ['deck_builder']
+  const GROWTH_SHARE_METHODS = ['x', 'web_share', 'image_download']
+  const GROWTH_DESTINATION_TYPES = ['deck_builder']
 
   /**
    * Build a new allowlisted payload without forwarding names or free-form input.
@@ -134,13 +134,13 @@
    */
   function growthEventParams(eventName, params) {
     if (!Object.prototype.hasOwnProperty.call(GROWTH_EVENT_PARAMS, eventName)) return null
-    var allowed = GROWTH_EVENT_PARAMS[eventName]
+    const allowed = GROWTH_EVENT_PARAMS[eventName]
     if (!allowed) return null
-    var source = params && typeof params === 'object' ? params : {}
-    var clean = {}
-    for (var i = 0; i < allowed.length; i += 1) {
-      var key = allowed[i]
-      var value = source[key]
+    const source = params && typeof params === 'object' ? params : {}
+    const clean = {}
+    for (let i = 0; i < allowed.length; i += 1) {
+      const key = allowed[i]
+      const value = source[key]
       if ((key === 'card_id' || key === 'content_id') && typeof value === 'string' && /^[a-z0-9-]{1,80}$/i.test(value)) {
         clean[key] = value
       } else if (key === 'entry_point' && (value === 'recipe_list' || value === 'recipe_url')) {
@@ -163,7 +163,7 @@
   }
 
   window.trackGrowthEvent = function (eventName, params) {
-    var clean = growthEventParams(eventName, params)
+    const clean = growthEventParams(eventName, params)
     if (clean === null) return
     window.trackEvent(eventName, clean)
   }
@@ -182,10 +182,10 @@
     return true
   }
 
-  var sentOnce = new Set()
+  const sentOnce = new Set()
   window.trackEventOnce = function (key, eventName, params) {
     if (typeof key !== 'string' || !key || sentOnce.has(key)) return
-    var clean = growthEventParams(eventName, params)
+    const clean = growthEventParams(eventName, params)
     if (clean === null) return
     sentOnce.add(key)
     window.trackEvent(eventName, clean)
@@ -196,16 +196,16 @@
 
   // このスクリプト自身の src からサイトのベースパスを導出する。
   // GitHub Pages のサブパス配信でも、各ページの階層差に依存せずリンクできる。
-  var self = document.currentScript
-  var base = self ? self.src.replace(/js\/analytics\.js.*$/, '') : ''
-  var PRIVACY_URL = base + 'privacy/'
+  const self = document.currentScript
+  const base = self ? self.src.replace(/js\/analytics\.js.*$/, '') : ''
+  const PRIVACY_URL = base + 'privacy/'
 
   // 同意後にのみ gtag.js を読み込んで初期化する。
   function loadGtag() {
     if (testTraffic || getConsent() !== 'granted' || window.__gaLoaded) return
     window.__gaLoaded = true
 
-    var s = document.createElement('script')
+    const s = document.createElement('script')
     s.async = true
     s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(MEASUREMENT_ID)
     document.head.appendChild(s)
@@ -222,13 +222,13 @@
   }
 
   function removeBanner() {
-    var el = document.getElementById('ga-consent-banner')
+    const el = document.getElementById('ga-consent-banner')
     if (el) el.remove()
   }
 
   function showBanner() {
     if (document.getElementById('ga-consent-banner')) return
-    var banner = document.createElement('div')
+    const banner = document.createElement('div')
     banner.id = 'ga-consent-banner'
     banner.className =
       'fixed bottom-0 inset-x-0 z-[60] bg-gray-900 text-white text-sm px-4 py-3 shadow-lg'
@@ -257,7 +257,7 @@
   }
 
   function init() {
-    var consent = getConsent()
+    const consent = getConsent()
     if (consent === 'granted') {
       loadGtag()
     } else if (consent === 'denied') {

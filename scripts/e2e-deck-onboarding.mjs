@@ -63,7 +63,14 @@ try {
     const urlFocus = await page.evaluate(() => document.activeElement.id);
     assert.equal(urlFocus, 'deckHeading');
     assert.equal(await page.locator('#deckRelatedGuide').isVisible(), true);
-    assert.deepEqual(await countCopies(page), [{ content_id: 'rcp-0114', card_count: 40, entry_point: 'recipe_url' }]);
+    assert.deepEqual(await countCopies(page), [{
+      content_id: 'rcp-0114',
+      card_count: 40,
+      entry_point: 'recipe_url',
+      page_location: 'https://t1k2a.github.io/duelmasters-classic08-database/',
+      page_referrer: 'http://analytics.test/',
+      page_title: 'デュエマ クラシック08 データベース',
+    }]);
     page.on('dialog', dialog => dialog.accept());
     await page.evaluate(() => { renderDeckPanel(); renderDeckBadge(); restoreRecipeFromURL('rcp-0114'); });
     assert.equal((await countCopies(page)).length, 1, 'URL読込は繰り返し呼び出しても重複計測しない');

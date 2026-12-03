@@ -145,8 +145,8 @@ function xIntentUrl(shareTitle: string, shareUrl: string): string {
 function shareScript(shareTitle: string, shareUrl: string): string {
   return `<script>
 function shareCard() {
-  var url = ${scriptJson(shareUrl)};
-  var title = ${scriptJson(shareTitle)};
+  const url = ${scriptJson(shareUrl)};
+  const title = ${scriptJson(shareTitle)};
   if (navigator.share) {
     navigator.share({ title: title, text: title, url: url })
       .then(function () { showToast('共有しました'); })
@@ -164,7 +164,7 @@ function shareCard() {
     .catch(function () { showToast('コピーに失敗しました'); });
 }
 function showToast(msg) {
-  var t = document.getElementById('toast');
+  const t = document.getElementById('toast');
   if (!t) return;
   // display:none だとライブリージョンがアクセシビリティツリーから外れ、
   // textContent の更新が支援技術に通知されない。opacity で視覚的にのみ隠す。
