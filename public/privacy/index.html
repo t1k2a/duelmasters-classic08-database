@@ -90,9 +90,9 @@
   <script>
     // analytics.js と同じ localStorage キー 'ga-consent' を削除して同意状態をリセットする。
     (function () {
-      var CONSENT_KEY = 'ga-consent';
-      var btn = document.getElementById('ga-consent-reset');
-      var toast = document.getElementById('toast');
+      const CONSENT_KEY = 'ga-consent';
+      const btn = document.getElementById('ga-consent-reset');
+      const toast = document.getElementById('toast');
       function showToast(msg) {
         if (!toast) { alert(msg); return; }
         toast.textContent = msg;
