@@ -416,8 +416,8 @@ let CARDS = [];
 let DM_SET_MAP = new Map();
 let RESTRICTION_MAP = new Map();
 let restrictionsLoaded = false;
-const recipeLoader = createRecipeLoader('data/recipes.json', recipe => typeof recipe.id === 'string' && /^rcp-\d+$/.test(recipe.id));
-const metaDeckLoader = createRecipeLoader('data/meta-decks.json', recipe => typeof recipe.name === 'string');
+const recipeLoader = createRecipeLoader('data/recipes.json');
+const metaDeckLoader = createRecipeLoader('data/meta-decks.json');
 let GROWTH_PAGES = [];
 let restoredRecipeId = '';
 const CIV_COLORS = {光:'civ-光',水:'civ-水',闇:'civ-闇',火:'civ-火',自然:'civ-自然'};
@@ -557,7 +557,7 @@ function isRestrictionsReady() {
   return restrictionsLoaded && RESTRICTION_MAP.size > 0;
 }
 
-function createRecipeLoader(url, hasIdentifier) {
+function createRecipeLoader(url) {
   let data = null;
   let inFlight = null;
   return {
@@ -571,11 +571,8 @@ function createRecipeLoader(url, hasIdentifier) {
           return response.json();
         })
         .then(value => {
-          if (!Array.isArray(value) || !value.every(recipe => recipe && hasIdentifier(recipe) &&
-              Array.isArray(recipe.cards) && recipe.cards.every(card => card && typeof card === 'object') &&
-              (recipe.civilizations == null || Array.isArray(recipe.civilizations)))) {
-            throw new Error('Invalid recipe data');
-          }
+          // 個別のレシピは利用時に検証し、不正な行が他のレシピを妨げないようにする。
+          if (!Array.isArray(value)) throw new Error('Invalid recipe data');
           data = value;
           return data;
         })
@@ -844,10 +841,13 @@ function cardById(id) {
 
 // 採用レシピのうち、検証済みのレシピを優先する。
 function recipesUsingCard(cardId, recipes) {
-  const usesCard = r => r.cards && r.cards.some(rc => rc.id === cardId);
-  const validatedHits = recipes.filter(r => r.validated && usesCard(r));
-  if (validatedHits.length) return validatedHits;
-  return recipes.filter(usesCard);
+  const usesCard = recipe => typeof recipe?.id === 'string' && /^rcp-\d+$/.test(recipe.id) &&
+    Array.isArray(recipe.cards) && recipe.cards.some(card => card?.id === cardId) &&
+    recipe.cards.every(card => Number.isSafeInteger(card?.count)) &&
+    (recipe.civilizations == null || (Array.isArray(recipe.civilizations) &&
+      recipe.civilizations.every(civ => typeof civ === 'string')));
+  const validatedHits = recipes.filter(recipe => recipe?.validated && usesCard(recipe));
+  return validatedHits.length ? validatedHits : recipes.filter(usesCard);
 }
 
 function recipeCivBadges(civs) {
@@ -1017,7 +1017,7 @@ function updateDetailRestrictions() {
   if (detail.dataset.analyticsPanel === 'recipe') {
     const slots = detail.querySelectorAll('[data-recipe-restrictions]');
     if (!slots.length) return;
-    const recipesById = new Map(recipeLoader.data.map(recipe => [recipe.id, recipe]));
+    const recipesById = new Map(recipesUsingCard(selectedCard, recipeLoader.data).map(recipe => [recipe.id, recipe]));
     for (const slot of slots) {
       const recipe = recipesById.get(slot.dataset.recipeRestrictions);
       if (!recipe) continue;
@@ -1902,20 +1902,20 @@ async function restoreRecipeFromURL(recipeId, reload = false) {
     }
 
     const metaMatch = !isRecipe && recipeId.match(/^meta-([0-9]+)$/i);
-    const recipe = isRecipe ? recipes.find(r => r.id === recipeId)
-      : metaMatch ? recipes[Number(metaMatch[1]) - 1] : recipes.find(r => r.name === recipeId);
+    const recipe = isRecipe ? recipes.find(r => r?.id === recipeId)
+      : metaMatch ? recipes[Number(metaMatch[1]) - 1] : recipes.find(r => r?.name === recipeId);
     if (!recipe) {
       setSharedRecipeNotice('レシピが見つかりません。', '最新版を確認', () => restoreRecipeFromURL(recipeId, true));
       return;
     }
 
-    const candidate = recipe.cards.map(entry => {
-      if (!entry) return null;
+    const candidate = Array.isArray(recipe.cards) ? recipe.cards.map(entry => {
+      if (!entry || typeof entry !== 'object') return null;
       // 古い名前だけのデータを解決し、明示された未知IDはそのまま検証に渡す。
       const id = entry.id == null && typeof entry.name === 'string'
         ? CARDS.find(card => card.name === entry.name)?.id : entry.id;
       return { id, count: entry.count };
-    });
+    }) : null;
     const restored = validateSharedDeck(candidate);
     if (!restored) {
       setSharedRecipeNotice('レシピが不正です。カードと枚数を確認してください。');
@@ -1962,7 +1962,7 @@ function copyRecipeURL(recipeId) {
 
 function loadRecipe(recipeId) {
   if (!isRestrictionsReady()) { showToast('カードの制限データを読み込み中です。少し待ってからお試しください'); return; }
-  const recipe = recipeLoader.data?.find(r => r.id === recipeId);
+  const recipe = recipeLoader.data?.find(r => r?.id === recipeId);
   if (!recipe) { showToast('レシピが見つかりません'); return; }
   try {
     // URL経由と同じ検証を行い、欠落カードや不正な枚数を黙って補正しない。

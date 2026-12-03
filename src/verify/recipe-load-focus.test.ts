@@ -17,7 +17,7 @@ function recipeLoader(responses: Array<() => unknown>) {
     },
   });
   vm.runInContext(loaderSource, context);
-  const loader = context.createRecipeLoader('data/recipes.json', (r: { id: unknown }) => typeof r.id === 'string');
+  const loader = context.createRecipeLoader('data/recipes.json');
   return { loader, requests };
 }
 
@@ -39,7 +39,7 @@ test('a failed or malformed result can be retried and a failed refresh preserves
   const recipes = [{ id: 'rcp-0001', cards: [] }];
   const { loader, requests } = recipeLoader([
     () => ({ ok: false }),
-    () => ({ ok: true, json: async () => [{ id: 'rcp-0001', cards: null }] }),
+    () => ({ ok: true, json: async () => ({ recipes: [] }) }),
     () => ({ ok: true, json: async () => recipes }),
     () => ({ ok: true, json: async () => { throw new SyntaxError(); } }),
   ]);

@@ -119,7 +119,12 @@ try {
       }
     }
   }
-  for (const scenario of ['delayed URL', 'failed URL and retry', 'meta URL']) {
+  const validRecipe = JSON.parse(recipes).find(recipe => recipe.id === 'rcp-2628');
+  const brokenRecipeId = 'rcp-99999';
+  const mixedRecipes = JSON.stringify([null, {
+    ...validRecipe, id: brokenRecipeId, name: '壊れたレシピ', cards: [...validRecipe.cards, null],
+  }, validRecipe]);
+  for (const scenario of ['delayed URL', 'failed URL and retry', 'meta URL', 'mixed valid and broken recipes']) {
     const context = await browser.newContext({ serviceWorkers: 'block' });
     let recipeRequests = 0;
     await context.route('**/*', async route => {
@@ -129,6 +134,7 @@ try {
       if (url.pathname === '/data/recipes.json') {
         recipeRequests++;
         if (scenario === 'delayed URL') await new Promise(resolve => setTimeout(resolve, 5300));
+        if (scenario === 'mixed valid and broken recipes') return route.fulfill({ contentType: 'application/json', body: mixedRecipes });
         if (scenario === 'failed URL and retry' && recipeRequests === 1) {
           return route.fulfill({ status: 200, contentType: 'application/json', body: '{' });
         }
@@ -140,6 +146,18 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     try {
       const id = scenario === 'meta URL' ? 'meta-1' : 'rcp-2628';
+      if (scenario === 'mixed valid and broken recipes') {
+        await page.goto(`${base}/?recipe=${brokenRecipeId}`);
+        await page.getByText('レシピが不正です。カードと枚数を確認してください。').waitFor();
+        assert.equal(await page.locator('#sharedRecipeRetry').isVisible(), false);
+        assert.equal(await page.evaluate(() => localStorage.getItem('dm_deck')), null);
+        await page.evaluate(cardId => selectCard(cardId), validRecipe.cards[0].id);
+        await page.getByRole('button', { name: '関連デッキを見る', exact: true }).click();
+        await page.getByRole('heading', { name: '📋 デッキレシピ' }).waitFor();
+        assert.equal(await page.getByText(validRecipe.name, { exact: true }).count(), 1);
+        assert.equal(await page.getByText('壊れたレシピ', { exact: true }).count(), 0);
+        assert.equal(recipeRequests, 1);
+      }
       await page.goto(`${base}/?recipe=${id}`);
       if (scenario === 'delayed URL') {
         await page.getByText('共有レシピを読み込み中…').waitFor();
@@ -154,7 +172,7 @@ try {
       await page.locator('#deckPanel').waitFor({ state: 'visible' });
       assert.equal(await page.evaluate(() => restoredRecipeId), id);
       assert.equal(await page.evaluate(() => document.activeElement.id), 'deckHeading');
-      assert.equal(recipeRequests, scenario === 'meta URL' ? 0 : scenario === 'failed URL and retry' ? 2 : 1);
+      assert.equal(recipeRequests, scenario === 'meta URL' ? 0 : ['failed URL and retry', 'mixed valid and broken recipes'].includes(scenario) ? 2 : 1);
       assert.deepEqual(errors, []);
       results.push({ scenario, passed: true });
     } finally {
