@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v9-analytics-storage-guard';
+const CACHE_VERSION = 'v10-lazy-recipes';
 const CACHE_PREFIX = 'dmc08-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 
@@ -26,13 +26,16 @@ const PRECACHE_OPTIONAL = [
 
 const PRECACHE_URLS = [...PRECACHE_REQUIRED, ...PRECACHE_OPTIONAL];
 
+const RECIPE_URLS = [
+  './data/recipes.json',
+  './data/meta-decks.json',
+].map((p) => new URL(p, SCOPE).toString());
+
 // stale-while-revalidate 対象（スコープ基準の絶対 URL）
 const SWR_URLS = [
   './cards.json',
   './data/hall-of-fame.json',
-  './data/recipes.json',
-  './data/meta-decks.json',
-].map((p) => new URL(p, SCOPE).toString());
+].map((p) => new URL(p, SCOPE).toString()).concat(RECIPE_URLS);
 
 // redirected なレスポンスはナビゲーション（redirect mode != "follow"）に返せないため、
 // キャッシュへ書く前にフラグを落とした素の Response に作り替える
@@ -48,7 +51,8 @@ function stripRedirect(response) {
 }
 
 function fetchForCache(url) {
-  return fetch(url).then((response) => {
+  // 新しいSWのキャッシュに古いHTTPキャッシュのシェルを取り込まない。
+  return fetch(url, { cache: 'reload' }).then((response) => {
     if (!response || !response.ok) throw new Error(`precache failed: ${url}`);
     return stripRedirect(response);
   });
@@ -125,6 +129,18 @@ self.addEventListener('fetch', (event) => {
 
   // SWR 対象データ
   if (SWR_URLS.includes(href)) {
+    if (RECIPE_URLS.includes(href) && request.cache === 'reload') {
+      // 明示的な再試行では Cache Storage を参照せず、HTTP キャッシュも再取得する。
+      const response = fetch(request);
+      event.waitUntil(response.then(async (fresh) => {
+        if (!fresh.ok) return;
+        const clean = await stripRedirect(fresh.clone());
+        const cache = await caches.open(CACHE_NAME);
+        await cache.put(request, clean);
+      }).catch(() => {}));
+      event.respondWith(response);
+      return;
+    }
     event.respondWith(staleWhileRevalidate(request));
     return;
   }

@@ -6,7 +6,7 @@ import test from 'node:test';
 const html = fs.readFileSync(new URL('../../public/index.html', import.meta.url), 'utf8');
 const cards = JSON.parse(fs.readFileSync(new URL('../../public/cards.json', import.meta.url), 'utf8')) as { id: string; name: string }[];
 const codec = html.slice(html.indexOf('function encodeCardId('), html.indexOf('function buildDeckURL('));
-const restore = html.slice(html.indexOf('function restoreDeckFromURL('), html.indexOf('// 静的レシピページからのリダイレクト'));
+const restore = html.slice(html.indexOf('function restoreDeckFromURL('), html.indexOf('function setSharedRecipeNotice('));
 
 function harness(search = '', existing: unknown[] = []) {
   const calls: string[] = [];
