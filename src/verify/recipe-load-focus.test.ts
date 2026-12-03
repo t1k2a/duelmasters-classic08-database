@@ -4,32 +4,50 @@ import vm from 'node:vm';
 import test from 'node:test';
 
 const html = fs.readFileSync(new URL('../../public/index.html', import.meta.url), 'utf8');
-const loadRecipes = html.slice(html.indexOf("fetch('data/recipes.json')"), html.indexOf("fetch('data/meta-decks.json')"));
+const loaderSource = html.slice(html.indexOf('function createRecipeLoader('), html.indexOf("fetch('data/growth-pages.json')"));
 
-for (const scenario of ['selected', 'switched', 'closed', 'empty', 'other-detail'] as const) {
-  test(`recipe response updates only the current recipe slot: ${scenario}`, async () => {
-    let resolveResponse!: (value: unknown) => void;
-    const response = new Promise(resolve => { resolveResponse = resolve; });
-    const slot = { innerHTML: '', hidden: true };
-    let wholeDetailWrites = 0;
-    const detailBody = { set innerHTML(_value: string) { wholeDetailWrites++; } };
-    const c = vm.createContext({
-      fetch: () => response, RECIPES: [], selectedCard: 'a', CARDS: [{ id: 'a' }, { id: 'b' }],
-      recipeButtonHTML: (card: { id: string }) => scenario === 'empty' ? '' : `recipes:${card.id}`,
-      detailHTML: () => 'replacement',
-      document: { getElementById: (id: string) => {
-        if (id === 'mobileDetail') return { classList: { contains: () => scenario === 'closed' } };
-        if (id === 'detailBody') return detailBody;
-        if (id === 'detailRecipeButton') return scenario === 'other-detail' ? null : slot;
-        throw new Error(`Unexpected element: ${id}`);
-      } },
-    });
-    const completed = vm.runInContext(loadRecipes, c);
-    if (scenario === 'switched') c.selectedCard = 'b';
-    resolveResponse({ json: async () => scenario === 'empty' ? [] : [{ id: 'recipe' }] });
-    await completed;
-    assert.equal(wholeDetailWrites, 0, 'must not replace focused controls or progress');
-    assert.equal(slot.hidden, ['empty', 'closed', 'other-detail'].includes(scenario));
-    assert.equal(slot.innerHTML, ['empty', 'closed', 'other-detail'].includes(scenario) ? '' : `recipes:${c.selectedCard}`);
+function recipeLoader(responses: Array<() => unknown>) {
+  const requests: Array<{ cache?: string } | undefined> = [];
+  const context = vm.createContext({
+    fetch: async (_url: string, options?: { cache?: string }) => {
+      requests.push(options);
+      const next = responses.shift();
+      assert.ok(next, 'unexpected fetch');
+      return next();
+    },
   });
+  vm.runInContext(loaderSource, context);
+  const loader = context.createRecipeLoader('data/recipes.json', (r: { id: unknown }) => typeof r.id === 'string');
+  return { loader, requests };
 }
+
+test('recipe data starts on demand and shares an in-flight request and a successful empty result', async () => {
+  let release!: (value: unknown) => void;
+  const response = new Promise(resolve => { release = resolve; });
+  const { loader, requests } = recipeLoader([() => response]);
+  assert.equal(loader.data, null);
+  assert.equal(requests.length, 0);
+  const first = loader.load();
+  assert.equal(loader.load(), first);
+  release({ ok: true, json: async () => [] });
+  assert.deepEqual(await first, []);
+  assert.equal(await loader.load(), loader.data);
+  assert.equal(requests.length, 1);
+});
+
+test('a failed or malformed result can be retried and a failed refresh preserves valid data', async () => {
+  const recipes = [{ id: 'rcp-0001', cards: [] }];
+  const { loader, requests } = recipeLoader([
+    () => ({ ok: false }),
+    () => ({ ok: true, json: async () => [{ id: 'rcp-0001', cards: null }] }),
+    () => ({ ok: true, json: async () => recipes }),
+    () => ({ ok: true, json: async () => { throw new SyntaxError(); } }),
+  ]);
+  await assert.rejects(loader.load(), /request failed/);
+  await assert.rejects(loader.load({ reload: true }), /Invalid recipe data/);
+  assert.equal(loader.data, null);
+  assert.equal(await loader.load({ reload: true }), recipes);
+  await assert.rejects(loader.load({ reload: true }), SyntaxError);
+  assert.equal(await loader.load(), recipes);
+  assert.deepEqual(requests.map(options => options?.cache), [undefined, 'reload', 'reload', 'reload']);
+});

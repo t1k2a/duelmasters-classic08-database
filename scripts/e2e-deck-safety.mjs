@@ -33,7 +33,7 @@ try {
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(base);
-      await page.waitForFunction(() => CARDS.length > 0 && RECIPES.length > 0);
+      await page.waitForFunction(() => CARDS.length > 0);
       const stored = await page.evaluate(() => {
         const value = JSON.stringify([{ id: CARDS[0].id, name: '<img src=x onerror=bad>', count: 2 }]);
         localStorage.setItem('dm_deck', value);
@@ -42,7 +42,7 @@ try {
       let prompts = 0;
       page.on('dialog', async dialog => { prompts++; await dialog.dismiss(); });
       await page.goto(`${base}/?recipe=rcp-0001`);
-      await page.waitForFunction(() => CARDS.length > 0 && RECIPES.length > 0);
+      await page.waitForFunction(() => recipeLoader.data?.length > 0);
       await page.waitForFunction(() => deck.length === 1);
       // Wait beyond the previous retry interval to catch repeated confirmation.
       await page.waitForTimeout(600);

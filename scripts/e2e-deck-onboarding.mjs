@@ -35,7 +35,7 @@ async function setup(width = 390, theme = 'light', consent = null) {
   page.on('pageerror', error => errors.push(error.message));
   async function ready(url = 'http://analytics.test/') {
     await page.goto(url);
-    await page.waitForFunction(() => typeof CARDS !== 'undefined' && CARDS.length && RECIPES.length && REG);
+    await page.waitForFunction(() => typeof CARDS !== 'undefined' && CARDS.length && REG);
     await page.evaluate(theme => document.documentElement.classList.toggle('dark', theme === 'dark'), theme);
   }
   return { context, page, tags, blocked, errors, ready };
@@ -72,10 +72,11 @@ try {
       page_title: 'デュエマ クラシック08 データベース',
     }]);
     page.on('dialog', dialog => dialog.accept());
-    await page.evaluate(() => { renderDeckPanel(); renderDeckBadge(); restoreRecipeFromURL('rcp-0114'); });
+    await page.evaluate(() => { renderDeckPanel(); renderDeckBadge(); return restoreRecipeFromURL('rcp-0114'); });
     assert.equal((await countCopies(page)).length, 1, 'URL読込は繰り返し呼び出しても重複計測しない');
     await page.screenshot({ path: path.join(artifacts, 'copied-' + width + '-' + theme + '.png') });
-    await page.evaluate(() => { closeDeckPanel(); showRecipes(RECIPES.find(r => r.id === 'rcp-0114').cards[0].id); });
+    await page.evaluate(() => selectCard(recipeLoader.data.find(r => r.id === 'rcp-0114').cards[0].id));
+    await page.getByRole('button', { name: '関連デッキを見る', exact: true }).click();
     await page.getByRole('button', { name: 'このデッキをコピーして編集', exact: true }).first().waitFor();
     await page.screenshot({ path: path.join(artifacts, 'recipe-list-' + width + '-' + theme + '.png') });
     // 一覧のコピーボタンは、利用者による操作の成功ごとに1件だけ計測する。
@@ -89,7 +90,7 @@ try {
     page.removeAllListeners('dialog');
     page.on('dialog', dialog => dialog.dismiss());
     await page.evaluate(() => loadRecipe('rcp-0001'));
-    await page.evaluate(() => { RECIPES.push({ id: 'invalid-fixture', cards: [{ id: 'missing-card', count: 4 }] }); loadRecipe('invalid-fixture'); });
+    await page.evaluate(() => { recipeLoader.data.push({ id: 'invalid-fixture', cards: [{ id: 'missing-card', count: 4 }] }); loadRecipe('invalid-fixture'); });
     page.removeAllListeners('dialog');
     page.on('dialog', dialog => dialog.accept());
     await page.evaluate(() => {
@@ -106,7 +107,7 @@ try {
   for (const consent of [null, 'denied']) {
     const { context, page, tags, ready } = await setup(390, 'light', consent);
     await ready();
-    await page.evaluate(() => loadRecipe('rcp-0114'));
+    await page.evaluate(async () => { await recipeLoader.load(); loadRecipe('rcp-0114'); });
     assert.equal(await page.evaluate(() => deckTotalCount()), 40);
     assert.deepEqual(await countCopies(page), []);
     assert.equal(tags.length, 0);
@@ -116,7 +117,7 @@ try {
   for (const origin of ['http://localhost', 'http://127.0.0.1', 'http://[::1]']) {
     const { context, page, tags, ready } = await setup(390, 'light', 'granted');
     await ready(origin + '/?analytics=on');
-    await page.evaluate(() => loadRecipe('rcp-0114'));
+    await page.evaluate(async () => { await recipeLoader.load(); loadRecipe('rcp-0114'); });
     assert.deepEqual(await countCopies(page), []);
     assert.equal(tags.length, 0);
     results.push({ origin, suppressed: true });

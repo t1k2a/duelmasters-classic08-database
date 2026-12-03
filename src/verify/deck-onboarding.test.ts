@@ -15,8 +15,9 @@ function harness() {
   const events: unknown[] = [], calls: string[] = [];
   const context = vm.createContext({
     deck: structuredClone(previous), DECK_MAX: 40, CARD_MAX: 4, CARDS: cards,
-    RECIPES: [structuredClone(recipe)], META_DECKS: [], restoredRecipeId: 'previous',
-    cardById: (id: string) => cards.find(c => c.id === id),
+    cardsReady: Promise.resolve(true),
+    recipeLoader: { data: [structuredClone(recipe)], load: async () => [structuredClone(recipe)] },
+    restoredRecipeId: 'previous', setSharedRecipeNotice() {}, closeDetail() {},
     isRestrictionsReady: () => true, confirm: () => true,
     saveDeck: (entries: unknown) => { saved = JSON.stringify(entries); calls.push('save'); },
     renderDeckBadge: () => calls.push('badge'), updateDeckTitle: () => calls.push('title'),
@@ -29,16 +30,16 @@ function harness() {
   });
   vm.runInContext(section('function validateSharedDeck(', 'function buildDeckURL(') +
     section('function deckTotalCount()', 'function addToDeck(') +
-    section('function restoreRecipeFromURL(', '// レシピの共有URL') +
+    section('let restoringSharedRecipe', '// レシピの共有URL') +
     section('function loadRecipe(', 'let toastTimer'), context);
   return { context, events, calls, saved: () => saved };
 }
 
-test('一覧では検証済みのデッキだけをコピーし、URL読込と同じ成功イベントを送る', () => {
+test('一覧では検証済みのデッキだけをコピーし、URL読込と同じ成功イベントを送る', async () => {
   for (const source of ['recipe_list', 'recipe_url']) {
     const h = harness();
     if (source === 'recipe_list') h.context.loadRecipe(recipe.id);
-    else h.context.restoreRecipeFromURL(recipe.id);
+    else await h.context.restoreRecipeFromURL(recipe.id);
     assert.equal(h.context.deckTotalCount(), 40);
     assert.equal(h.context.restoredRecipeId, recipe.id);
     assert.deepEqual(h.events, [['copy_deck', { content_id: recipe.id, card_count: 40, entry_point: source }]]);
@@ -51,13 +52,13 @@ test('一覧では検証済みのデッキだけをコピーし、URL読込と�
 test('キャンセル・レシピ不在・不正データ・未準備・保存失敗ではデッキを保持してイベントを送らない', () => {
   const cases: Array<(context: any) => void> = [
     c => { c.confirm = () => false; },
-    c => { c.RECIPES = []; },
+    c => { c.recipeLoader.data = []; },
     c => { c.isRestrictionsReady = () => false; },
     c => { c.saveDeck = () => { throw new Error('quota'); }; },
     ...[[], [null], [{ id: 'unknown', count: 4 }], [{ id: cards[0].id, count: 5 }],
       [{ id: cards[0].id, count: 1.5 }], cards.map(c => ({ id: c.id, count: 4 })),
       [{ id: cards[0].id, count: 3 }, { id: cards[0].id, count: 2 }]]
-      .map(entries => (c: any) => { c.RECIPES[0].cards = entries; }),
+      .map(entries => (c: any) => { c.recipeLoader.data[0].cards = entries; }),
   ];
   for (const setup of cases) {
     const h = harness();
@@ -89,6 +90,6 @@ test('空デッキのリンク先には40枚のサンプルがあり、操作ボ
   const recipes = JSON.parse(fs.readFileSync(new URL('../../public/data/recipes.json', import.meta.url), 'utf8'));
   const sample = recipes.find((r: any) => r.id === 'rcp-0114');
   assert.equal(sample.cards.reduce((sum: number, c: any) => sum + c.count, 0), 40);
-  assert.match(section('function recipeCardHTML(', 'function recipeButtonHTML('), />このデッキをコピーして編集<\/button>/);
+  assert.match(section('function recipeCardHTML(', 'async function showRecipes('), />このデッキをコピーして編集<\/button>/);
   assert.doesNotMatch(html, />読込<\/button>/);
 });

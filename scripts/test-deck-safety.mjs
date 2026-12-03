@@ -11,23 +11,23 @@ const previous = [{ ...entry, name: cards[0].name }];
 const plain = value => JSON.parse(JSON.stringify(value));
 function harness(raw = JSON.stringify(previous)) {
   const calls = [];
-  const timers = new Map();
   let saved = raw;
   const context = vm.createContext({
     CARDS: cards, DECK_MAX: 40, CARD_MAX: 4, DECK_KEY: 'dm_deck', deck: structuredClone(previous),
-    RECIPES: [], META_DECKS: [], restoredRecipeId: 'original', window: {},
+    cardsReady: Promise.resolve(true),
+    recipeLoader: { load: async () => [] }, metaDeckLoader: { load: async () => [] },
+    restoredRecipeId: 'original', window: {},
     document: { getElementById: () => ({ focus() {} }) },
-    cardById: id => cards.find(c => c.id === id),
+    setSharedRecipeNotice() {}, closeDetail() {},
     localStorage: { getItem: () => saved, setItem: (_, value) => { saved = value; calls.push('save'); } },
     confirm: () => { calls.push('confirm'); return false; },
     showToast: () => calls.push('toast'), renderDeckBadge: () => calls.push('badge'),
     updateDeckTitle: () => calls.push('title'), openDeckPanel: () => calls.push('panel'),
-    setInterval: fn => { timers.set(1, fn); return 1; }, clearInterval: id => timers.delete(id),
   });
   vm.runInContext(section('function loadDeck()', 'function deckTotalCount()') +
     section('function validateSharedDeck(', 'function buildDeckURL(') +
-    section('function restoreRecipeFromURL(', '// レシピの共有URL'), context);
-  return { context, calls, timers, saved: () => saved };
+    section('let restoringSharedRecipe', '// レシピの共有URL'), context);
+  return { context, calls, saved: () => saved };
 }
 
 test('stored decks: canonical names, duplicate merge, empty and exact limits remain compatible', () => {
@@ -54,44 +54,48 @@ test('invalid storage is rejected as a whole without changing current or saved d
   }
 });
 
-test('recipe cancellation keeps state and is not retried, including delayed arrival', () => {
+test('recipe cancellation keeps state and prompts once, including delayed arrival', async () => {
   for (const delayed of [false, true]) {
     const h = harness();
-    if (!delayed) h.context.RECIPES = [{ id: 'rcp-0001', cards: [entry] }];
-    h.context.restoreRecipeFromURL('rcp-0001');
+    const recipes = [{ id: 'rcp-0001', cards: [entry] }];
+    let release;
+    h.context.recipeLoader.load = delayed
+      ? () => new Promise(resolve => { release = () => resolve(recipes); })
+      : async () => recipes;
+    const restore = h.context.restoreRecipeFromURL('rcp-0001');
     if (delayed) {
-      h.context.RECIPES = [{ id: 'rcp-0001', cards: [entry] }];
-      for (const fn of h.timers.values()) fn();
+      assert.deepEqual(h.calls, []);
+      await h.context.restoreRecipeFromURL('rcp-0001');
+      release();
     }
+    await restore;
     assert.deepEqual(h.calls, ['confirm']);
     assert.deepEqual(plain(h.context.deck), previous);
     assert.equal(h.saved(), JSON.stringify(previous));
     assert.equal(h.context.restoredRecipeId, 'original');
-    assert.equal(h.timers.size, 0);
   }
 });
 
-test('recipe rejects missing cards and invalid counts instead of dropping or clamping', () => {
+test('recipe rejects missing cards and invalid counts instead of dropping or clamping', async () => {
   for (const input of [[], [entry, { id: 'unknown', count: 1 }], [{ ...entry, count: 5 }], [null], [entry, { ...entry, count: 3 }]]) {
     const h = harness();
-    h.context.RECIPES = [{ id: 'rcp-0001', cards: input }];
-    h.context.restoreRecipeFromURL('rcp-0001');
+    h.context.recipeLoader.load = async () => [{ id: 'rcp-0001', cards: input }];
+    await h.context.restoreRecipeFromURL('rcp-0001');
     assert.deepEqual(plain(h.context.deck), previous);
     assert.equal(h.saved(), JSON.stringify(previous));
     assert.ok(!h.calls.includes('confirm'));
-    assert.equal(h.timers.size, 0);
   }
 });
 
-test('recipe approval, empty deck, meta ID/name, and name-only compatibility', () => {
+test('recipe approval, empty deck, meta ID/name, and name-only compatibility', async () => {
   for (const recipeId of ['rcp-0001', 'meta-1', 'Meta']) {
     for (const existing of [[], previous]) {
       const h = harness();
       h.context.deck = structuredClone(existing);
       h.context.confirm = () => { h.calls.push('confirm'); return true; };
-      h.context.RECIPES = [{ id: 'rcp-0001', cards: [entry] }];
-      h.context.META_DECKS = [{ name: 'Meta', cards: [{ name: cards[0].name, count: 2 }] }];
-      h.context.restoreRecipeFromURL(recipeId);
+      h.context.recipeLoader.load = async () => [{ id: 'rcp-0001', cards: [entry] }];
+      h.context.metaDeckLoader.load = async () => [{ name: 'Meta', cards: [{ name: cards[0].name, count: 2 }] }];
+      await h.context.restoreRecipeFromURL(recipeId);
       assert.deepEqual(plain(h.context.deck), previous);
       assert.deepEqual(h.calls, [...(existing.length ? ['confirm'] : []), 'save', 'badge', 'title', 'panel']);
       assert.equal(h.context.restoredRecipeId, recipeId);
@@ -99,16 +103,15 @@ test('recipe approval, empty deck, meta ID/name, and name-only compatibility', (
   }
 });
 
-test('recipe storage failure leaves current and saved state unchanged', () => {
+test('recipe storage failure leaves current and saved state unchanged', async () => {
   const h = harness();
-  h.context.RECIPES = [{ id: 'rcp-0001', cards: [{ ...entry, count: 4 }] }];
+  h.context.recipeLoader.load = async () => [{ id: 'rcp-0001', cards: [{ ...entry, count: 4 }] }];
   h.context.confirm = () => true;
   h.context.localStorage.setItem = () => { throw new Error('quota'); };
-  h.context.restoreRecipeFromURL('rcp-0001');
+  await h.context.restoreRecipeFromURL('rcp-0001');
   assert.deepEqual(plain(h.context.deck), previous);
   assert.equal(h.saved(), JSON.stringify(previous));
   assert.equal(h.context.restoredRecipeId, 'original');
-  assert.equal(h.timers.size, 0);
 });
 
 test('activate removes only obsolete caches with this app prefix', async () => {
@@ -117,12 +120,12 @@ test('activate removes only obsolete caches with this app prefix', async () => {
   let claimed = false;
   const context = vm.createContext({ URL, self: { registration: { scope: 'https://example.test/app/' },
     addEventListener: (name, fn) => { listeners[name] = fn; }, clients: { claim: () => { claimed = true; } } },
-    caches: { keys: async () => ['dmc08-v1', 'dmc08-v2', 'dmc08-v3', 'dmc08-v4', 'dmc08-v4-deck-progress', 'dmc08-v5-recipe-focus', 'dmc08-v6-shared-shop-links', 'dmc08-v7-deck-onboarding', 'dmc08-v7-panel-views', 'dmc08-v8-deck-onboarding-panel-views', 'dmc08-v9-analytics-storage-guard', 'other-app-v3', 'dmc080-v1'], delete: async key => deleted.push(key) } });
+    caches: { keys: async () => ['dmc08-v1', 'dmc08-v2', 'dmc08-v3', 'dmc08-v4', 'dmc08-v4-deck-progress', 'dmc08-v5-recipe-focus', 'dmc08-v6-shared-shop-links', 'dmc08-v7-deck-onboarding', 'dmc08-v7-panel-views', 'dmc08-v8-deck-onboarding-panel-views', 'dmc08-v9-analytics-storage-guard', 'dmc08-v10-lazy-recipes', 'other-app-v3', 'dmc080-v1'], delete: async key => deleted.push(key) } });
   vm.runInContext(fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), context);
   let done;
   listeners.activate({ waitUntil: promise => { done = promise; } });
   await done;
-  assert.deepEqual(deleted, ['dmc08-v1', 'dmc08-v2', 'dmc08-v3', 'dmc08-v4', 'dmc08-v4-deck-progress', 'dmc08-v5-recipe-focus', 'dmc08-v6-shared-shop-links', 'dmc08-v7-deck-onboarding', 'dmc08-v7-panel-views', 'dmc08-v8-deck-onboarding-panel-views']);
+  assert.deepEqual(deleted, ['dmc08-v1', 'dmc08-v2', 'dmc08-v3', 'dmc08-v4', 'dmc08-v4-deck-progress', 'dmc08-v5-recipe-focus', 'dmc08-v6-shared-shop-links', 'dmc08-v7-deck-onboarding', 'dmc08-v7-panel-views', 'dmc08-v8-deck-onboarding-panel-views', 'dmc08-v9-analytics-storage-guard']);
   assert.equal(claimed, true);
 });
 
@@ -136,4 +139,35 @@ test('shop runtime bypasses stale SW caches and revalidates HTTP cache', async (
   assert.equal(await response, 'fresh');
   assert.equal(calls[0][0], request);
   assert.equal(calls[0][1].cache, 'no-cache');
+});
+
+test('recipe retry replaces Cache Storage using the refreshed response', async () => {
+  const listeners = {};
+  const fresh = { ok: true, clone: () => ({ redirected: false }) };
+  const request = { method: 'GET', url: 'https://example.test/app/data/recipes.json', cache: 'reload' };
+  const writes = [];
+  const context = vm.createContext({
+    URL, self: { registration: { scope: 'https://example.test/app/' }, addEventListener: (name, fn) => { listeners[name] = fn; } },
+    fetch: async input => { assert.equal(input, request); return fresh; },
+    caches: { open: async cache => ({ put: async (key, value) => writes.push([cache, key, value]) }) },
+  });
+  vm.runInContext(fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), context);
+  let response, cached;
+  listeners.fetch({ request, respondWith: promise => { response = promise; }, waitUntil: promise => { cached = promise; } });
+  assert.equal(await response, fresh);
+  await cached;
+  assert.deepEqual(writes, [['dmc08-v10-lazy-recipes', request, { redirected: false }]]);
+});
+
+test('new service worker precache reloads the shell from the network', async () => {
+  const calls = [];
+  const fresh = { ok: true, redirected: false };
+  const context = vm.createContext({
+    URL, self: { registration: { scope: 'https://example.test/app/' }, addEventListener() {} },
+    fetch: async (url, options) => { calls.push([url, options.cache]); return fresh; },
+  });
+  vm.runInContext(fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), context);
+  const index = 'https://example.test/app/index.html';
+  assert.equal(await context.fetchForCache(index), fresh);
+  assert.deepEqual(calls, [[index, 'reload']]);
 });
