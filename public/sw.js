@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v11-recipe-detail';
+const CACHE_VERSION = 'v12-static-tailwind';
 const CACHE_PREFIX = 'dmc08-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 

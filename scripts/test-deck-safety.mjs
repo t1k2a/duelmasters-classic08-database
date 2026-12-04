@@ -120,12 +120,12 @@ test('activate removes only obsolete caches with this app prefix', async () => {
   let claimed = false;
   const context = vm.createContext({ URL, self: { registration: { scope: 'https://example.test/app/' },
     addEventListener: (name, fn) => { listeners[name] = fn; }, clients: { claim: () => { claimed = true; } } },
-    caches: { keys: async () => ['dmc08-v1', 'dmc08-v2', 'dmc08-v3', 'dmc08-v4', 'dmc08-v4-deck-progress', 'dmc08-v5-recipe-focus', 'dmc08-v6-shared-shop-links', 'dmc08-v7-deck-onboarding', 'dmc08-v7-panel-views', 'dmc08-v8-deck-onboarding-panel-views', 'dmc08-v9-analytics-storage-guard', 'dmc08-v10-lazy-recipes', 'dmc08-v11-recipe-detail', 'other-app-v3', 'dmc080-v1'], delete: async key => deleted.push(key) } });
+    caches: { keys: async () => ['dmc08-v1', 'dmc08-v2', 'dmc08-v3', 'dmc08-v4', 'dmc08-v4-deck-progress', 'dmc08-v5-recipe-focus', 'dmc08-v6-shared-shop-links', 'dmc08-v7-deck-onboarding', 'dmc08-v7-panel-views', 'dmc08-v8-deck-onboarding-panel-views', 'dmc08-v9-analytics-storage-guard', 'dmc08-v10-lazy-recipes', 'dmc08-v11-recipe-detail', 'dmc08-v12-static-tailwind', 'other-app-v3', 'dmc080-v1'], delete: async key => deleted.push(key) } });
   vm.runInContext(fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), context);
   let done;
   listeners.activate({ waitUntil: promise => { done = promise; } });
   await done;
-  assert.deepEqual(deleted, ['dmc08-v1', 'dmc08-v2', 'dmc08-v3', 'dmc08-v4', 'dmc08-v4-deck-progress', 'dmc08-v5-recipe-focus', 'dmc08-v6-shared-shop-links', 'dmc08-v7-deck-onboarding', 'dmc08-v7-panel-views', 'dmc08-v8-deck-onboarding-panel-views', 'dmc08-v9-analytics-storage-guard', 'dmc08-v10-lazy-recipes']);
+  assert.deepEqual(deleted, ['dmc08-v1', 'dmc08-v2', 'dmc08-v3', 'dmc08-v4', 'dmc08-v4-deck-progress', 'dmc08-v5-recipe-focus', 'dmc08-v6-shared-shop-links', 'dmc08-v7-deck-onboarding', 'dmc08-v7-panel-views', 'dmc08-v8-deck-onboarding-panel-views', 'dmc08-v9-analytics-storage-guard', 'dmc08-v10-lazy-recipes', 'dmc08-v11-recipe-detail']);
   assert.equal(claimed, true);
 });
 
@@ -156,7 +156,7 @@ test('recipe retry replaces Cache Storage using the refreshed response', async (
   listeners.fetch({ request, respondWith: promise => { response = promise; }, waitUntil: promise => { cached = promise; } });
   assert.equal(await response, fresh);
   await cached;
-  assert.deepEqual(writes, [['dmc08-v11-recipe-detail', request, { redirected: false }]]);
+  assert.deepEqual(writes, [['dmc08-v12-static-tailwind', request, { redirected: false }]]);
 });
 
 test('new service worker precache reloads the shell from the network', async () => {
