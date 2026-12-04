@@ -960,6 +960,7 @@ function cardPageHtml(card: CardJson, relatedGuides: GrowthPage[] = []): string 
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(desc)}">
+  <link rel="icon" type="image/png" sizes="192x192" href="../../icons/icon-192.png">
   <link rel="canonical" href="${escapeHtml(url)}">
   <meta property="og:type" content="article">
   <meta property="og:title" content="${escapeHtml(title)}">
@@ -1247,6 +1248,7 @@ function deckPageHtml(opts: {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(desc)}">
+  <link rel="icon" type="image/png" sizes="192x192" href="../../icons/icon-192.png">
   <link rel="canonical" href="${escapeHtml(url)}">
   <meta property="og:type" content="article">
   <meta property="og:title" content="${escapeHtml(title)}">
@@ -1436,6 +1438,7 @@ async function main() {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(desc)}">
+  <link rel="icon" type="image/png" sizes="192x192" href="../../icons/icon-192.png">
   <link rel="canonical" href="${escapeHtml(url)}">
   <meta property="og:type" content="article">
   <meta property="og:title" content="${escapeHtml(title)}">
