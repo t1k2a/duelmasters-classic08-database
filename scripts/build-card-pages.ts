@@ -28,6 +28,7 @@ const CARDS_FILE = join(PUBLIC_DIR, 'cards.json')
 const RECIPES_FILE = join(PUBLIC_DIR, 'data/recipes.json')
 const META_FILE = join(PUBLIC_DIR, 'data/meta-decks.json')
 const GROWTH_CONTENT_FILE = join(__dirname, '../data/content/growth-pages.json')
+const STATIC_RECIPE_POLICY_FILE = join(__dirname, '../data/content/recipe-static-pages.json')
 
 const SITE = 'https://t1k2a.github.io/duelmasters-classic08-database'
 const IMG_BASE = 'https://dm.takaratomy.co.jp/wp-content/card/cardimage'
@@ -1212,6 +1213,7 @@ function deckPageHtml(opts: {
   byId: Map<string, CardJson>
   extraDesc?: string
   relatedGuide?: GrowthPage
+  commonDetail?: boolean
 }): string {
   const { pathSlug, redirectId, deckName, cards, civilizations, byId, extraDesc, relatedGuide } = opts
   const url = `${SITE}/recipe/${pathSlug}/`
@@ -1228,6 +1230,13 @@ function deckPageHtml(opts: {
     .trim()
   // recipe/{slug}/index.html から SPA トップへは2階層上（相対パス）。
   const appLink = `../../?recipe=${encodeURIComponent(redirectId)}`
+
+  const detailRedirect = opts.commonDetail
+    ? `const detail = new URL('../', location.href);
+      detail.search = location.search;
+      detail.searchParams.set('id', ${jsonLdEscape(JSON.stringify(pathSlug))});
+      window.location.replace(detail.href);`
+    : `window.location.replace('${escapeHtml(appLink)}');`
 
   const jsonLd = JSON.stringify({
     '@context': 'https://schema.org',
@@ -1266,7 +1275,7 @@ ${jsonLdEscape(jsonLd)}
   </script>
   <script>
     if (!/bot|googlebot|crawler|spider|robot|crawling|facebookexternalhit|slurp|flipboard/i.test(navigator.userAgent)) {
-      window.location.replace('${escapeHtml(appLink)}');
+      ${detailRedirect}
     }
   </script>
 </head>
@@ -1321,14 +1330,27 @@ async function main() {
   await mkdir(join(PUBLIC_DIR, 'css'), { recursive: true })
   await writeFile(join(PUBLIC_DIR, 'css/card-page.css'), CARD_PAGE_CSS.trim())
 
-  const [cards, recipes, metaDecks, growthInput]: [CardJson[], RecipeJson[], MetaDeckJson[], unknown] = await Promise.all([
+  const [cards, recipes, metaDecks, growthInput, staticPolicy]: [
+    CardJson[], RecipeJson[], MetaDeckJson[], unknown, { lastPublishedId: number; additionalIds: string[] },
+  ] = await Promise.all([
     readFile(CARDS_FILE, 'utf-8').then(JSON.parse),
     readFile(RECIPES_FILE, 'utf-8').then(JSON.parse),
     readFile(META_FILE, 'utf-8').then(JSON.parse),
     readFile(GROWTH_CONTENT_FILE, 'utf-8').then(JSON.parse),
+    readFile(STATIC_RECIPE_POLICY_FILE, 'utf-8').then(JSON.parse),
   ])
   const byId = new Map(cards.map(c => [c.id, c]))
   const { pages: growthPages } = validateGrowthPages(growthInput, { cards, recipes })
+  const staticRecipeIds = new Set(recipes.filter(recipe =>
+    Number(recipe.id.slice(4)) <= staticPolicy.lastPublishedId || staticPolicy.additionalIds.includes(recipe.id),
+  ).map(recipe => recipe.id))
+  for (const page of growthPages) {
+    if (page.featuredRecipeId && !staticRecipeIds.has(page.featuredRecipeId)) {
+      throw new Error(`Register the featured recipe in recipe-static-pages.json: ${page.featuredRecipeId}`)
+    }
+  }
+  await writeFile(join(PUBLIC_DIR, 'js/recipe-static-pages.js'),
+    `// Generated from data/content/recipe-static-pages.json by build:card-pages.\nwindow.recipeStaticPages = ${jsonLdEscape(JSON.stringify(staticPolicy))};\n`)
   const changedSitemapUrls = new Set<string>()
   const growthChangeFile = join(PUBLIC_DIR, 'data/.growth-pages-changes.json')
   const changedGrowthUrls = await readFile(growthChangeFile, 'utf8')
@@ -1367,6 +1389,9 @@ async function main() {
   let recipePages = 0
   const recipeUrls: string[] = []
   for (const recipe of recipes) {
+    if (!/^rcp-\d{4,}$/.test(recipe.id)) throw new Error(`Invalid recipe ID: ${recipe.id}`)
+    const relatedGuide = guideByRecipeId.get(recipe.id)
+    if (!staticRecipeIds.has(recipe.id)) continue
     const dir = join(PUBLIC_DIR, 'recipe', recipe.id)
     await mkdir(dir, { recursive: true })
     const url = `${SITE}/recipe/${recipe.id}/`
@@ -1380,7 +1405,8 @@ async function main() {
         civilizations: recipe.civilizations ?? [],
         byId,
         extraDesc: recipe.archetype ? `アーキタイプ: ${recipe.archetype}。` : undefined,
-        relatedGuide: guideByRecipeId.get(recipe.id),
+        relatedGuide,
+        commonDetail: recipe.id === 'rcp-1756',
       }),
     )) {
       changedSitemapUrls.add(url)

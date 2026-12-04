@@ -8,6 +8,9 @@ logs/
 # GA4測定IDのビルド生成物（Env から注入、ソースには追跡しない）
 public/js/analytics-config.js
 
+# 共通レシピ詳細用の配信データ（ビルド時に生成）
+/public/recipe/details/
+
 # marketing の運用ドキュメント（非公開）
 docs/marketing/*.md
 docs/marketing/*.ics

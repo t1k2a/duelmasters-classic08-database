@@ -50,6 +50,9 @@ jobs:
           GA_MEASUREMENT_ID: ${{ vars.GA_MEASUREMENT_ID }}
         run: npm run build:analytics-config
 
+      - name: Build recipe detail data
+        run: npm run build:recipe-details
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public

@@ -143,6 +143,7 @@ export function renderGrowthPage(page: GrowthPage, context: GrowthRenderContext)
   const recipeBlock = recipe ? `<section aria-labelledby="recipe-heading">
       <h2 id="recipe-heading">収録サンプルレシピ</h2>
       <p>「${escapeHtml(recipe.name)}」を40枚の出発点として読み込みます。環境や好みに合わせて調整してください。</p>
+      <p><a href="${depth}recipe/?id=${encodeURIComponent(recipe.id)}&amp;utm_source=site&amp;utm_medium=guide&amp;utm_campaign=organic_growth">レシピ詳細を見る</a></p>
       <ul class="recipe-list">${recipe.cards.map(item => {
         const card = context.cardsById.get(item.id)
         return `<li>${card ? `<a href="${depth}card/${encodeURIComponent(item.id)}/">${escapeHtml(card.name)}</a>` : escapeHtml(item.id)} × ${item.count}</li>`
