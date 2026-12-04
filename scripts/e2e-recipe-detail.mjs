@@ -30,7 +30,7 @@ const server = createServer(async (request, response) => {
       return;
     }
     if (relative === 'sw.js') {
-      const content = useOldWorker ? worker.replace('v11-recipe-detail', 'v10-lazy-recipes') : worker;
+      const content = useOldWorker ? worker.replace('v12-static-tailwind', 'v11-recipe-detail') : worker;
       response.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' }).end(content);
       return;
     }
@@ -255,9 +255,9 @@ try {
   await controlledPage.goto(base + 'recipe/');
   await controlledPage.evaluate(async () => { await navigator.serviceWorker.register('../sw.js'); });
   await controlledPage.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-  assert((await controlledPage.evaluate(() => caches.keys())).includes('dmc08-v10-lazy-recipes'));
+  assert((await controlledPage.evaluate(() => caches.keys())).includes('dmc08-v11-recipe-detail'));
   await controlledPage.evaluate(async url => {
-    const stale = await caches.open('dmc08-v10-lazy-recipes');
+    const stale = await caches.open('dmc08-v11-recipe-detail');
     await stale.put(url, new Response('old cached recipe', { headers: { 'Content-Type': 'text/html' } }));
   }, legacy + '/');
   await controlledPage.goto(legacy + '/');
@@ -267,7 +267,7 @@ try {
     window.workerUpdated = false;
     const checkCaches = setInterval(async () => {
       const names = await caches.keys();
-      if (names.includes('dmc08-v11-recipe-detail') && !names.includes('dmc08-v10-lazy-recipes') &&
+      if (names.includes('dmc08-v12-static-tailwind') && !names.includes('dmc08-v11-recipe-detail') &&
           navigator.serviceWorker.controller?.state === 'activated') {
         window.workerUpdated = true;
         clearInterval(checkCaches);
