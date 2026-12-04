@@ -29,7 +29,10 @@
   </script>
   <script>
     if (!/bot|googlebot|crawler|spider|robot|crawling|facebookexternalhit|slurp|flipboard/i.test(navigator.userAgent)) {
-      window.location.replace('../../?recipe=rcp-1756');
+      const detail = new URL('../', location.href);
+      detail.search = location.search;
+      detail.searchParams.set('id', "rcp-1756");
+      window.location.replace(detail.href);
     }
   </script>
 </head>

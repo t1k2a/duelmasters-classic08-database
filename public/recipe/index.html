@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, follow">
+  <title>レシピ詳細 | デュエマ クラシック08</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="../icons/icon-192.png">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --background: #f8fafc;
+      --surface: #fff;
+      --text: #172033;
+      --border: #cbd5e1;
+      --link: #4338ca;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #101522;
+        --surface: #171e2d;
+        --text: #eef2ff;
+        --border: #475569;
+        --link: #a5b4fc;
+      }
+    }
+    body { margin: 0; background: var(--background); color: var(--text); font: 1rem/1.6 system-ui, sans-serif; }
+    main { max-width: 48rem; margin: auto; padding: clamp(1rem, 4vw, 2rem); }
+    a { color: var(--link); }
+    h1 { line-height: 1.3; overflow-wrap: anywhere; }
+    #copy { display: inline-block; border-radius: .5rem; background: #4338ca; color: white; padding: .6rem 1rem; font-weight: 600; }
+    ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: .5rem; padding: 0; list-style: none; }
+    li { display: flex; align-items: center; gap: .75rem; padding: .5rem; border: 1px solid var(--border); border-radius: .5rem; background: var(--surface); }
+    li img { flex: none; border-radius: .25rem; }
+    li span:first-of-type { flex: 1; overflow-wrap: anywhere; }
+    li span:last-of-type { white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <main>
+    <a id="catalog" href="../">データベース トップへ</a>
+    <h1 id="name">レシピ詳細</h1>
+    <p id="status" role="status"></p>
+    <noscript><p>レシピの表示には JavaScript が必要です。</p></noscript>
+    <section id="detail" hidden aria-labelledby="cards-heading">
+      <p id="total"></p>
+      <p id="copy-action" hidden><a id="copy">このデッキをコピーして編集</a></p>
+      <h2 id="cards-heading">カードリスト</h2>
+      <ul id="cards"></ul>
+    </section>
+  </main>
+  <script>
+    async function showRecipe() {
+      const params = new URLSearchParams(location.search);
+      const catalog = new URL('../', location.href);
+      const analytics = params.get('analytics');
+      if (analytics === 'off' || analytics === 'on') {
+        catalog.searchParams.set('analytics', analytics);
+        document.getElementById('catalog').href = catalog.href;
+      }
+      const id = params.get('id');
+      const status = document.getElementById('status');
+      if (!id) {
+        status.textContent = 'レシピ ID を指定してください。';
+        return;
+      }
+      if (!/^rcp-\d{4,}$/.test(id)) {
+        status.textContent = 'レシピが見つかりません。';
+        return;
+      }
+
+      status.textContent = 'レシピを読み込み中…';
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      try {
+        const response = await fetch(`./details/${id}.json`, { signal: controller.signal });
+        if (response.status === 404) {
+          status.textContent = 'レシピが見つかりません。';
+          return;
+        }
+        if (!response.ok) throw new Error('Recipe request failed');
+        const recipe = await response.json();
+        if (recipe?.id !== id || typeof recipe.name !== 'string' || !Array.isArray(recipe.cards) ||
+            !recipe.cards.every(card => card && /^[a-z0-9]+-[a-z0-9]+$/i.test(card.id) &&
+              typeof card.name === 'string' && Number.isSafeInteger(card.count) && card.count > 0)) {
+          throw new Error('Invalid recipe detail');
+        }
+
+        const rows = document.createDocumentFragment();
+        let total = 0;
+        for (const card of recipe.cards) {
+          const row = document.createElement('li');
+          row.dataset.cardId = card.id;
+          row.dataset.count = card.count;
+          const image = document.createElement('img');
+          image.src = `https://dm.takaratomy.co.jp/wp-content/card/cardimage/${card.id}.jpg`;
+          image.alt = '';
+          image.width = 40;
+          image.height = 56;
+          image.loading = 'lazy';
+          const name = document.createElement('span');
+          name.textContent = card.name;
+          const count = document.createElement('span');
+          count.textContent = `×${card.count}`;
+          row.append(image, name, count);
+          rows.append(row);
+          total += card.count;
+        }
+
+        const builder = new URL(catalog);
+        builder.searchParams.set('recipe', id);
+        for (const [key, value] of params) {
+          if (key.startsWith('utm_')) builder.searchParams.append(key, value);
+        }
+        document.getElementById('copy').href = builder.href;
+        document.getElementById('copy-action').hidden = total === 0;
+        document.getElementById('cards').replaceChildren(rows);
+        document.getElementById('name').textContent = recipe.name;
+        document.getElementById('total').textContent = `${total}枚`;
+        document.title = `${recipe.name} — デッキレシピ | デュエマ クラシック08`;
+        document.getElementById('detail').hidden = false;
+        status.textContent = total === 0 ? '公開されているカードはありません。' : '';
+      } catch {
+        status.textContent = 'レシピを取得できませんでした。時間をおいて再読み込みしてください。';
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+
+    showRecipe();
+  </script>
+</body>
+</html>

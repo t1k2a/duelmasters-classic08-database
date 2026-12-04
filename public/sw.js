@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v10-lazy-recipes';
+const CACHE_VERSION = 'v11-recipe-detail';
 const CACHE_PREFIX = 'dmc08-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 

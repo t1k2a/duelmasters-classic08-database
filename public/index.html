@@ -409,6 +409,7 @@
 
 <script src="js/shop-links.js"></script>
 <script src="js/deck-legality.js"></script>
+<script src="js/recipe-static-pages.js" defer></script>
 <script>
 const RENDER_PAGE = 100;
 let renderOffset = 0;
@@ -894,6 +895,8 @@ function recipeCardHTML(r, highlightId) {
       <div class="flex flex-wrap items-center gap-3 pt-1">
         <button onclick="loadRecipe('${escapeHtml(r.id)}')"
           class="text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg px-3 py-1 font-medium">このデッキをコピーして編集</button>
+        <a href="./recipe/?id=${encodeURIComponent(r.id)}"
+          class="text-xs text-indigo-600 hover:underline">レシピ詳細</a>
         <button onclick="copyRecipeURL('${escapeHtml(r.id)}')"
           class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg px-3 py-1 font-medium">URLをコピー</button>
         ${srcLink}
@@ -1952,11 +1955,14 @@ async function restoreRecipeFromURL(recipeId, reload = false) {
   }
 }
 
-// レシピの共有URL（静的OGPページ）をコピーする。
+// レシピの共有URLをコピーする。公開済みとガイドの代表レシピには静的OGPがある。
 function copyRecipeURL(recipeId) {
-  const base = location.pathname.replace(/\/[^/]*$/, '');
-  const url = `${location.origin}${base}/recipe/${recipeId}/`;
-  navigator.clipboard.writeText(url)
+  const policy = window.recipeStaticPages;
+  const hasStaticPage = policy && (Number(recipeId.slice(4)) <= policy.lastPublishedId ||
+    policy.additionalIds.includes(recipeId));
+  const path = hasStaticPage ? `./recipe/${encodeURIComponent(recipeId)}/` : `./recipe/?id=${encodeURIComponent(recipeId)}`;
+  const url = new URL(path, location.href);
+  navigator.clipboard.writeText(url.href)
     .then(() => showToast('レシピのURLをコピーしました'))
     .catch(() => showToast('コピーに失敗しました'));
 }
