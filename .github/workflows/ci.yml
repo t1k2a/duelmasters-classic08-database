@@ -25,6 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -62,3 +63,43 @@ jobs:
       # X自動投稿キューの文字数・フォーマットを検証
       - name: X post queue verification
         run: npm run verify:x-queue
+
+      - name: Detect card validation changes
+        id: card_changes
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed_files=$(git diff --name-only "$BASE_SHA" HEAD -- public/cards.json scripts/python/)
+          if [ -n "$changed_files" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          changed_card_data=$(git diff --name-only "$BASE_SHA" HEAD -- public/cards.json)
+          if [ -n "$changed_card_data" ]; then
+            echo "card_data_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "card_data_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Validate card data
+        if: steps.card_changes.outputs.changed == 'true'
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          CARD_DATA_CHANGED: ${{ steps.card_changes.outputs.card_data_changed }}
+        run: |
+          python3 -m unittest discover -s scripts/python -v
+
+          args=()
+          if [ "$CARD_DATA_CHANGED" = "true" ]; then
+            base_cards=$(mktemp)
+            trap 'rm -f -- "$base_cards"' EXIT
+            git show "$BASE_SHA:public/cards.json" > "$base_cards"
+            args+=(--base "$base_cards")
+          fi
+
+          counts=$(python3 scripts/python/count_civilizations.py "${args[@]}")
+          printf '### カード件数\n\n%s\n' "$counts" >> "$GITHUB_STEP_SUMMARY"

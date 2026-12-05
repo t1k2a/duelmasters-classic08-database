@@ -1,8 +1,20 @@
 import json
 from pathlib import Path
 import argparse
+from typing import TypedDict
 
-def count_civilizations(cards):
+class Card(TypedDict):
+    id: str
+    civilizations: list[str]
+
+CardCounts = tuple[int, dict[str, int]]
+
+def count_civilizations(cards: list[Card]) -> CardCounts:
+    """総カード件数と文明別件数を返す
+
+    多色カードは所属する各文明に1回ずつ数える
+    カードIDが重複した場合は、ValueErrorを送出する
+    """
     by_civilization = {}
     seen_ids = set()
     for card in cards:
@@ -14,13 +26,34 @@ def count_civilizations(cards):
         for civilization in set(card['civilizations']):
             by_civilization[civilization] = by_civilization.get(civilization, 0) + 1
 
-    return [len(cards), by_civilization];
+    return len(cards), by_civilization
 
-def load_cards(path: Path):
+def load_cards(path: Path) -> list[Card]:
+    """指定されたUTF-8のJSONファイルからカード一覧を読み込む"""
+
     with path.open(encoding="utf-8") as file:
         return json.load(file)
 
-def main():
+def calculate_count_delta(current: CardCounts, base: CardCounts) -> CardCounts:
+    """現在の集計から比較元の集計を引き、総件数と文明件数の差を返す
+
+    片方にしか登場しない文明は、もう片方で0件として扱う
+    """
+    current_total, current_counts = current
+    base_total, base_counts = base
+
+    civilizations = current_counts.keys() | base_counts.keys()
+    civilization_deltas = {}
+
+    for civilization in civilizations:
+        current_count = current_counts.get(civilization, 0)
+        base_count = base_counts.get(civilization, 0)
+        civilization_deltas[civilization] = current_count - base_count
+
+    return current_total - base_total, civilization_deltas
+
+def main() -> None:
+    """カード件数を表示し、--baseが指定された場合は件数差も表示する"""
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", type=Path, help="比較元のカードJSON")
     args = parser.parse_args()
@@ -30,16 +63,14 @@ def main():
     print(total, by_civilization)
 
     if args.base is not None:
-        base_cards = load_cards(args.base)
-        base_total, base_by_civilization = count_civilizations(base_cards)
-        total_delta = total - base_total
+        base_counts = count_civilizations(load_cards(args.base))
+        total_delta, civilization_deltas = calculate_count_delta(
+            (total, by_civilization), base_counts
+        )
 
-        civilizations = by_civilization.keys() | base_by_civilization.keys()
-        for civilization in sorted(civilizations):
-            current_count = by_civilization.get(civilization, 0)
-            base_count = base_by_civilization.get(civilization, 0)
-            print(f"- {civilization}: {current_count - base_count:+d}")
-        
+        for civilization, delta in sorted(civilization_deltas.items()):
+            print(f"- {civilization}: {delta:+d}")
+
         print(f"総件数の差分: {total_delta:+d}")
 
 if __name__ == "__main__":
