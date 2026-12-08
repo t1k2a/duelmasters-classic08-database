@@ -21,10 +21,12 @@ import { fileURLToPath } from 'url'
 
 import { extractSitemapLastModified, growthSitemapUrls, validateGrowthPages, type GrowthPage } from '../src/growth/growth-pages.js'
 import { renderStaticPageGuideLinks } from '../src/growth/render-growth-page.js'
+import { verify2009Catalog, type Card2009, type FirstRelease } from '../src/verify/catalog-2009.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const PUBLIC_DIR = join(__dirname, '../public')
 const CARDS_FILE = join(PUBLIC_DIR, 'cards.json')
+const CARDS_2009_FILE = join(PUBLIC_DIR, 'data/cards-2009.json')
 const RECIPES_FILE = join(PUBLIC_DIR, 'data/recipes.json')
 const META_FILE = join(PUBLIC_DIR, 'data/meta-decks.json')
 const GROWTH_CONTENT_FILE = join(__dirname, '../data/content/growth-pages.json')
@@ -35,7 +37,7 @@ const IMG_BASE = 'https://dm.takaratomy.co.jp/wp-content/card/cardimage'
 interface CardPrinting {
   setCode: string
   cardNumber: string
-  rarity?: string
+  rarity?: string | null
 }
 
 interface CardJson {
@@ -50,6 +52,13 @@ interface CardJson {
   text: string | null
   printings?: CardPrinting[]
   setsContaining?: string[]
+  firstRelease?: FirstRelease
+}
+
+interface Catalog2009 {
+  productSource: string
+  cards: (CardJson & Card2009)[]
+  reprints: Record<string, CardPrinting[]>
 }
 
 interface DeckCard {
@@ -910,10 +919,11 @@ function formatCardText(rawText: string): string {
   return formatted
 }
 
-function cardPageHtml(card: CardJson, relatedGuides: GrowthPage[] = []): string {
+function cardPageHtml(card: CardJson, relatedGuides: GrowthPage[] = [], productSource = ''): string {
   const url = `${SITE}/card/${card.id}/`
   const image = `${IMG_BASE}/${card.id}.jpg`
-  const title = `${card.name} - デュエルマスターズ クラシック08`
+  const scopeLabel = '2009年追加・クラシック08対象外'
+  const title = `${card.name} - ${card.firstRelease ? scopeLabel : 'デュエルマスターズ クラシック08'}`
   const desc = (card.text ?? card.name).replace(/\s+/g, ' ').trim()
   const appLink = `../../?id=${encodeURIComponent(card.id)}`
 
@@ -931,6 +941,17 @@ function cardPageHtml(card: CardJson, relatedGuides: GrowthPage[] = []): string 
   ).join(' ')
   const civGlow = getCivGlowClass(card.civilizations ?? [])
   const rarityBadge = getRarityBadge(card.rarity)
+  const firstRelease = card.firstRelease
+  const [releaseYear, releaseMonth] = firstRelease?.period.split('-') ?? []
+  const releaseLabel = releaseMonth ? `${releaseYear}年${Number(releaseMonth)}月` : `${releaseYear}年`
+  const scopeNotice = firstRelease ? `
+        <section class="effect-section" aria-label="${scopeLabel}">
+          <div class="effect-card"><strong>${scopeLabel}</strong>
+            <p>このカードはクラシック08の対象外です。対戦相手やイベント主催者が2009年のカードの使用を認めている場合にのみお使いください。</p>
+            <p>初出 <a href="${escapeHtml(firstRelease.source)}">${escapeHtml(firstRelease.productName ?? firstRelease.setCode)} ${escapeHtml(firstRelease.cardNumber)}</a>
+              ・ <a href="${escapeHtml(firstRelease.periodSource ?? productSource)}">${escapeHtml(releaseLabel)}</a></p>
+          </div>
+        </section>` : ''
 
   const textBlock = card.text
     ? `<section class="effect-section">
@@ -1023,7 +1044,7 @@ ${jsonLdEscape(jsonLd)}
           </div>
         </div>
 
-        <div class="stats-grid">
+        ${scopeNotice ? `${scopeNotice}\n        ` : ''}<div class="stats-grid">
           ${card.cost != null ? `
           <div class="stat-box">
             <span class="stat-label">マナコスト</span>
@@ -1053,7 +1074,7 @@ ${jsonLdEscape(jsonLd)}
             <button type="button" onclick="shareCard()" class="btn-secondary">
               <span>🔗 共有</span>
             </button>
-            <a href="${escapeHtml(xIntentUrl(title, url))}" target="_blank" rel="noopener" class="btn-secondary btn-x">
+            <a href="${escapeHtml(xIntentUrl(title, url))}" target="_blank" rel="noopener${firstRelease ? ' noreferrer' : ''}" class="btn-secondary btn-x">
               <span>𝕏 でポスト</span>
             </a>
           </div>
@@ -1318,12 +1339,15 @@ async function main() {
   await mkdir(join(PUBLIC_DIR, 'css'), { recursive: true })
   await writeFile(join(PUBLIC_DIR, 'css/card-page.css'), CARD_PAGE_CSS.trim())
 
-  const [cards, recipes, metaDecks, growthInput]: [CardJson[], RecipeJson[], MetaDeckJson[], unknown] = await Promise.all([
+  const [cards, recipes, metaDecks, growthInput, catalog2009]: [CardJson[], RecipeJson[], MetaDeckJson[], unknown, Catalog2009] = await Promise.all([
     readFile(CARDS_FILE, 'utf-8').then(JSON.parse),
     readFile(RECIPES_FILE, 'utf-8').then(JSON.parse),
     readFile(META_FILE, 'utf-8').then(JSON.parse),
     readFile(GROWTH_CONTENT_FILE, 'utf-8').then(JSON.parse),
+    readFile(CARDS_2009_FILE, 'utf-8').then(JSON.parse),
   ])
+  verify2009Catalog(cards, catalog2009.cards)
+  const detailCards = [...cards, ...catalog2009.cards]
   const byId = new Map(cards.map(c => [c.id, c]))
   const { pages: growthPages } = validateGrowthPages(growthInput, { cards, recipes })
   const changedSitemapUrls = new Set<string>()
@@ -1350,11 +1374,15 @@ async function main() {
 
   // --- card pages ---
   let cardPages = 0
-  for (const card of cards) {
+  for (const card of detailCards) {
     const dir = join(PUBLIC_DIR, 'card', card.id)
     await mkdir(dir, { recursive: true })
     const url = `${SITE}/card/${card.id}/`
-    if (await writeGeneratedHtml(join(dir, 'index.html'), cardPageHtml(card, guidesByCardId.get(card.id)?.slice(0, 3)))) {
+    const reprints = catalog2009.reprints[card.id]
+    const detail = reprints ? { ...card, printings: [...(card.printings ?? []), ...reprints] } : card
+    const html = cardPageHtml(detail, guidesByCardId.get(card.id)?.slice(0, 3), catalog2009.productSource)
+    const output = detail.firstRelease ? html.replace(/[ \t]+$/gm, '') : html
+    if (await writeGeneratedHtml(join(dir, 'index.html'), output)) {
       changedSitemapUrls.add(url)
     }
     cardPages++
@@ -1524,7 +1552,7 @@ Sitemap: ${SITE}/sitemap.xml
     `  <url><loc>${escapeXml(url)}</loc><lastmod>${changedSitemapUrls.has(url) ? today : previousLastModified.get(url) ?? today}</lastmod></url>`
   const urls = [
     sitemapEntry(`${SITE}/`),
-    ...cards.map(c => sitemapEntry(`${SITE}/card/${c.id}/`)),
+    ...detailCards.map(c => sitemapEntry(`${SITE}/card/${c.id}/`)),
     ...recipeUrls.map(sitemapEntry),
     ...metaUrls.map(sitemapEntry),
     ...growthSitemapUrls(growthPages, SITE).map(sitemapEntry),

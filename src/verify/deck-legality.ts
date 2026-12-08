@@ -12,7 +12,7 @@ export interface DeckEntry {
   count: number
 }
 
-export type ViolationType = 'deck-size' | 'banned' | 'restricted' | 'helper-limit' | 'banned-combo'
+export type ViolationType = 'deck-size' | 'banned' | 'restricted' | 'helper-limit' | 'banned-combo' | 'out-of-pool'
 
 export interface Violation {
   type: ViolationType
@@ -33,8 +33,20 @@ function countByName(deck: DeckEntry[], name: string): number {
     .reduce((sum, e) => sum + (e.count || 0), 0)
 }
 
-export function checkDeckLegality(deck: DeckEntry[], restrictionList: RestrictionList): DeckLegalityResult {
+export function checkDeckLegality(
+  deck: DeckEntry[],
+  restrictionList: RestrictionList,
+  additionalCardIds: ReadonlySet<string> = new Set()
+): DeckLegalityResult {
   const violations: Violation[] = []
+
+  const outsidePool = deck.filter(entry => entry.count > 0 && additionalCardIds.has(entry.id))
+  if (outsidePool.length) {
+    violations.push({
+      type: 'out-of-pool',
+      message: `${outsidePool.map(entry => `《${entry.name}》`).join('')}は2009年追加カードのため、クラシック08対象外です。`,
+    })
+  }
 
   const total = deck.reduce((sum, e) => sum + (e.count || 0), 0)
   if (total !== DECK_SIZE) {

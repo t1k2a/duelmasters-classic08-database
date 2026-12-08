@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const CACHE_NAME = `dmc08-${CACHE_VERSION}`;
 
 // SW のスコープ（GitHub Pages サブパス /duelmasters-classic08-database/）を基準に解決する
@@ -26,6 +26,7 @@ const PRECACHE_URLS = [...PRECACHE_REQUIRED, ...PRECACHE_OPTIONAL];
 // stale-while-revalidate 対象（スコープ基準の絶対 URL）
 const SWR_URLS = [
   './cards.json',
+  './data/cards-2009.json',
   './data/hall-of-fame.json',
   './data/recipes.json',
   './data/meta-decks.json',
