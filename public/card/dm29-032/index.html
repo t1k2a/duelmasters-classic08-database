@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>轟剣 レイジング・ザックス - デュエルマスターズ クラシック08</title>
   <meta name="description" content="クロスギア：このカードをバトルゾーンに置く。クリーチャーにクロスするには、このカードのコストをもう一度支払う。そのクリーチャーがバトルゾーンを離れても、このカードはバトルゾーンに残る。 これをクロスしたクリーチャーは、「パワーアタッカー+3000」を得、タップされていないゴッドを攻撃できる。 ゴッドとバトルする時、これをクロスしたクリーチャーのパワーは+12000される。 これをクロスしたクリーチャーが、各ターンはじめてゴッドを攻撃する時、これをクロスしたクリーチャーをアンタップする。">
+  <link rel="icon" type="image/png" sizes="192x192" href="../../icons/icon-192.png">
   <link rel="canonical" href="https://t1k2a.github.io/duelmasters-classic08-database/card/dm29-032/">
   <meta property="og:type" content="article">
   <meta property="og:title" content="轟剣 レイジング・ザックス - デュエルマスターズ クラシック08">
@@ -797,21 +798,21 @@ body {
             <span class="shop-badge">外部ショップ</span>
           </div>
           <div class="shop-grid">
-            <a href="https://www.surugaya.jp/search?category=5&search_word=%E3%83%87%E3%83%A5%E3%82%A8%E3%83%AB%E3%83%9E%E3%82%B9%E3%82%BF%E3%83%BC%E3%82%BA%20%E8%BD%9F%E5%89%A3%20%E3%83%AC%E3%82%A4%E3%82%B8%E3%83%B3%E3%82%B0%E3%83%BB%E3%82%B6%E3%83%83%E3%82%AF%E3%82%B9"
+            <a href="https://www.suruga-ya.jp/" data-shop="surugaya" data-shop-query="轟剣 レイジング・ザックス"
                target="_blank" rel="noopener noreferrer"
-               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm29-032',card_name:'轟剣 レイジング・ザックス',shop:'surugaya'})"
+               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm29-032',card_name:&quot;轟剣 レイジング・ザックス&quot;,shop:'surugaya'})"
                class="shop-card shop-surugaya">
               駿河屋
             </a>
-            <a href="https://jp.mercari.com/search?keyword=%E3%83%87%E3%83%A5%E3%82%A8%E3%83%AB%E3%83%9E%E3%82%B9%E3%82%BF%E3%83%BC%E3%82%BA%20%E8%BD%9F%E5%89%A3%20%E3%83%AC%E3%82%A4%E3%82%B8%E3%83%B3%E3%82%B0%E3%83%BB%E3%82%B6%E3%83%83%E3%82%AF%E3%82%B9"
+            <a href="https://jp.mercari.com/" data-shop="mercari" data-shop-query="轟剣 レイジング・ザックス"
                target="_blank" rel="noopener noreferrer"
-               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm29-032',card_name:'轟剣 レイジング・ザックス',shop:'mercari'})"
+               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm29-032',card_name:&quot;轟剣 レイジング・ザックス&quot;,shop:'mercari'})"
                class="shop-card shop-mercari">
               メルカリ
             </a>
-            <a href="https://www.ka-nabell.com/?act=sell_search&genre=dm&word=%E8%BD%9F%E5%89%A3%20%E3%83%AC%E3%82%A4%E3%82%B8%E3%83%B3%E3%82%B0%E3%83%BB%E3%82%B6%E3%83%83%E3%82%AF%E3%82%B9"
+            <a href="https://www.ka-nabell.com/" data-shop="ka-nabell" data-shop-query="轟剣 レイジング・ザックス"
                target="_blank" rel="noopener noreferrer"
-               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm29-032',card_name:'轟剣 レイジング・ザックス',shop:'ka-nabell'})"
+               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm29-032',card_name:&quot;轟剣 レイジング・ザックス&quot;,shop:'ka-nabell'})"
                class="shop-card shop-kanabell">
               カーナベル
             </a>
@@ -836,8 +837,8 @@ body {
   <div id="toast" role="status" aria-live="polite" aria-atomic="true" class="toast-msg"></div>
   <script>
 function shareCard() {
-  var url = "https://t1k2a.github.io/duelmasters-classic08-database/card/dm29-032/";
-  var title = "轟剣 レイジング・ザックス - デュエルマスターズ クラシック08";
+  const url = "https://t1k2a.github.io/duelmasters-classic08-database/card/dm29-032/";
+  const title = "轟剣 レイジング・ザックス - デュエルマスターズ クラシック08";
   if (navigator.share) {
     navigator.share({ title: title, text: title, url: url })
       .then(function () { showToast('共有しました'); })
@@ -855,7 +856,7 @@ function shareCard() {
     .catch(function () { showToast('コピーに失敗しました'); });
 }
 function showToast(msg) {
-  var t = document.getElementById('toast');
+  const t = document.getElementById('toast');
   if (!t) return;
   // display:none だとライブリージョンがアクセシビリティツリーから外れ、
   // textContent の更新が支援技術に通知されない。opacity で視覚的にのみ隠す。
@@ -864,6 +865,7 @@ function showToast(msg) {
   setTimeout(function () { t.classList.add('opacity-0', 'pointer-events-none'); }, 2000);
 }
 </script>
+  <script src="../../js/shop-links.js"></script>
   <script src="../../js/analytics-config.js"></script>
   <script src="../../js/analytics.js"></script>
 </body>

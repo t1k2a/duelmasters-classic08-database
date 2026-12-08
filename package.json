@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsx scripts/build-analytics-config.ts && tsx scripts/build-json.ts && tsx scripts/annotate-recipe-pool.ts && tsx scripts/build-meta-decks.ts && tsx scripts/build-restrictions.ts && tsx scripts/build-deck-legality-js.ts && tsx scripts/copy-vendor-assets.ts && tsx scripts/build-growth-pages.ts && npm run build:css && tsx scripts/build-card-pages.ts",
+    "build": "tsx scripts/build-analytics-config.ts && tsx scripts/build-json.ts && tsx scripts/annotate-recipe-pool.ts && tsx scripts/build-meta-decks.ts && tsx scripts/build-restrictions.ts && tsx scripts/build-deck-legality-js.ts && tsx scripts/copy-vendor-assets.ts && tsx scripts/build-growth-pages.ts && npm run build:css && tsx scripts/build-card-pages.ts && npm run build:recipe-details",
+    "build:recipe-details": "tsx scripts/build-recipe-details.ts",
     "build:analytics-config": "tsx scripts/build-analytics-config.ts",
     "build:css": "tailwindcss -i scripts/tailwind-input.css -o public/css/tailwind.css --minify",
     "build:card-pages": "tsx scripts/build-card-pages.ts",
@@ -28,17 +29,21 @@
     "scrape:dmc": "tsx src/scraper/run-dmc.ts",
     "scrape:dmc:test": "TEST_SET=DMC-09 tsx src/scraper/run-dmc.ts",
     "test:e2e": "PLAYWRIGHT_BROWSERS_PATH=/tmp/pw-browsers node scripts/e2e.mjs",
+    "test:e2e:recipe-detail": "node scripts/e2e-recipe-detail.mjs",
+    "test:e2e:catalog": "node scripts/e2e-catalog.mjs",
     "test:e2e:deck-legality": "PLAYWRIGHT_BROWSERS_PATH=/tmp/pw-browsers node scripts/e2e-deck-legality.mjs",
     "scrape:recipes": "tsx src/scraper/scrape-recipes.ts",
     "scrape:recipes:sample": "LIMIT=30 tsx src/scraper/scrape-recipes.ts",
     "recipes:rematch": "tsx src/scraper/rematch-recipes.ts",
     "recipes:merge-checkpoint": "tsx src/scraper/merge-checkpoint.ts",
-    "test": "tsx --test src/scraper/*.test.ts src/verify/*.test.ts",
+    "test": "tsx --test src/scraper/*.test.ts src/verify/*.test.ts && node --test scripts/test-deck-safety.mjs scripts/test-panel-analytics.mjs",
     "build:restrictions": "tsx scripts/build-restrictions.ts",
     "build:deck-legality-js": "tsx scripts/build-deck-legality-js.ts",
     "x:post": "tsx --env-file=.env scripts/x-post.ts",
     "x:post-queue": "tsx scripts/x-post-queue.ts",
-    "verify:x-queue": "tsx src/verify/x-queue.ts"
+    "verify:x-queue": "tsx src/verify/x-queue.ts",
+    "ga4:report": "tsx scripts/ga4-analytics.ts --local",
+    "ga4:report:mock": "tsx scripts/ga4-analytics.ts --local --mock"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

@@ -22,9 +22,34 @@
 
   // 測定IDは js/analytics-config.js（ビルド時に env から生成、gitignore対象）が
   // window.__GA_ID__ にセットする。ソースには直書きしない。
-  var MEASUREMENT_ID = (typeof window !== 'undefined' && window.__GA_ID__) || ''
-  var PLACEHOLDER = 'G-XXXXXXXXXX'
-  var CONSENT_KEY = 'ga-consent' // 'granted' | 'denied'
+  const MEASUREMENT_ID = (typeof window !== 'undefined' && window.__GA_ID__) || ''
+  const PLACEHOLDER = 'G-XXXXXXXXXX'
+  const CONSENT_KEY = 'ga-consent' // 'granted' | 'denied'
+
+  // 検証用の計測停止は、アプリ・カード・レシピの画面を移動しても同じタブ内で維持する。
+  // ?analytics=on は停止指定だけを解除し、同意やローカルアクセスの除外条件は変えない。
+  // 保存先やURLを読み書きできない場合は、安全のため計測を停止する。
+  const TEST_TRAFFIC_KEY = 'ga-test-traffic'
+  const TEST_TRAFFIC_PROBE_KEY = 'ga-test-traffic-probe'
+  function isTestTraffic() {
+    try {
+      const hostname = window.location.hostname.toLowerCase().replace(/\.$/, '')
+      const mode = new URLSearchParams(window.location.search).get('analytics')
+      if (mode === 'off') sessionStorage.setItem(TEST_TRAFFIC_KEY, 'off')
+      if (mode === 'on') sessionStorage.removeItem(TEST_TRAFFIC_KEY)
+      if (hostname === 'localhost' || /\.localhost$/.test(hostname) ||
+        /^127\./.test(hostname) || hostname === '[::1]' || hostname === '::1' ||
+        sessionStorage.getItem(TEST_TRAFFIC_KEY) === 'off') return true
+
+      // 停止指定を前のページで保存できなかった場合に備え、遷移先でも書き込みを確認する。
+      sessionStorage.setItem(TEST_TRAFFIC_PROBE_KEY, '1')
+      sessionStorage.removeItem(TEST_TRAFFIC_PROBE_KEY)
+      return false
+    } catch (e) {
+      return true
+    }
+  }
+  const testTraffic = isTestTraffic()
 
   function getConsent() {
     try { return localStorage.getItem(CONSENT_KEY) } catch (e) { return null }
@@ -33,12 +58,50 @@
     try { localStorage.setItem(CONSENT_KEY, v) } catch (e) {}
   }
 
+  // クエリ・ハッシュ・動的タイトルは手動イベントと初期configに渡さない。
+  // 拡張計測の自動イベントはGA管理画面側の確認も必要（docs参照）。
+  function safePageContext() {
+    let pageLocation = 'https://t1k2a.github.io/duelmasters-classic08-database/'
+    let pageReferrer = ''
+    try {
+      const url = new URL(window.location.href)
+      if (url.origin === 'https://t1k2a.github.io' &&
+          url.pathname.startsWith('/duelmasters-classic08-database/')) {
+        pageLocation = url.origin + url.pathname
+      }
+      if (document.referrer) pageReferrer = new URL(document.referrer).origin + '/'
+    } catch (e) { /* URL不明時は固定値を使用する。 */ }
+    return { page_location: pageLocation, page_referrer: pageReferrer,
+      page_title: 'デュエマ クラシック08 データベース' }
+  }
+
+  // 直接呼び出す購買リンク等にも許可リストを適用。名称・自由入力は捨てる。
+  function analyticsEventParams(eventName, params) {
+    const source = params && typeof params === 'object' ? params : {}
+    if (eventName === 'panel_view') {
+      return PANEL_NAMES.has(source.panel_name) ? { panel_name: source.panel_name } : null
+    }
+    if (eventName === 'click_buy_card' || eventName === 'click_buy_deck') {
+      if (!['surugaya', 'mercari', 'ka-nabell'].includes(source.shop)) return null
+      const clean = { shop: source.shop }
+      if (typeof source.card_id === 'string' && /^[a-z0-9-]{1,80}$/i.test(source.card_id)) clean.card_id = source.card_id
+      if (Number.isInteger(source.card_count) && source.card_count >= 1 && source.card_count <= 40) clean.card_count = source.card_count
+      return clean
+    }
+    return growthEventParams(eventName, source)
+  }
+
   // カスタムイベント送信用のグローバル関数
   window.trackEvent = function (eventName, params) {
     try {
-      if (getConsent() !== 'granted' || !MEASUREMENT_ID || MEASUREMENT_ID === PLACEHOLDER) return
+      if (testTraffic || getConsent() !== 'granted' || !MEASUREMENT_ID || MEASUREMENT_ID === PLACEHOLDER) return
       if (typeof window.gtag === 'function') {
-        window.gtag('event', eventName, params || {})
+        const clean = analyticsEventParams(eventName, params)
+        if (clean === null) return
+        const context = eventName === 'panel_view'
+          ? { page_location: 'https://t1k2a.github.io/duelmasters-classic08-database/', page_referrer: '', page_title: 'デュエマ クラシック08 データベース' }
+          : safePageContext()
+        window.gtag('event', eventName, { ...clean, ...context })
       }
     } catch (e) {
       console.warn('[Analytics] Failed to track event:', e)
@@ -47,27 +110,40 @@
 
   // 成長ファネル用イベントは、名前や自由入力を送らないよう
   // イベントごとの許可パラメータだけに正規化する。
-  var GROWTH_EVENT_PARAMS = {
+  const GROWTH_EVENT_PARAMS = {
     view_card_detail: ['card_id'],
-    copy_deck: ['content_id', 'card_count'],
+    add_to_deck: ['card_id', 'card_count'],
+    copy_deck: ['content_id', 'card_count', 'entry_point'],
     content_cta_click: ['content_id', 'destination_type'],
     deck_complete: ['card_count'],
     share_deck: ['method', 'card_count'],
     pwa_install_prompt: [],
     pwa_install: [],
   }
-  var GROWTH_SHARE_METHODS = ['x', 'web_share', 'image_download']
-  var GROWTH_DESTINATION_TYPES = ['deck_builder']
+  const GROWTH_SHARE_METHODS = ['x', 'web_share', 'image_download']
+  const GROWTH_DESTINATION_TYPES = ['deck_builder']
 
+  /**
+   * Build a new allowlisted payload without forwarding names or free-form input.
+   * Unknown fields and invalid optional values are omitted; unknown events or
+   * missing/invalid required values return null so callers suppress the event.
+   * This validates payloads only; trackEvent applies the separate consent check.
+   * @param {string} eventName Growth event defined in GROWTH_EVENT_PARAMS.
+   * @param {object} params Untrusted event parameters; non-objects use an empty payload.
+   * @returns {object|null} Sanitized parameters, or null when the event must be dropped.
+   */
   function growthEventParams(eventName, params) {
-    var allowed = GROWTH_EVENT_PARAMS[eventName]
+    if (!Object.prototype.hasOwnProperty.call(GROWTH_EVENT_PARAMS, eventName)) return null
+    const allowed = GROWTH_EVENT_PARAMS[eventName]
     if (!allowed) return null
-    var source = params && typeof params === 'object' ? params : {}
-    var clean = {}
-    for (var i = 0; i < allowed.length; i += 1) {
-      var key = allowed[i]
-      var value = source[key]
+    const source = params && typeof params === 'object' ? params : {}
+    const clean = {}
+    for (let i = 0; i < allowed.length; i += 1) {
+      const key = allowed[i]
+      const value = source[key]
       if ((key === 'card_id' || key === 'content_id') && typeof value === 'string' && /^[a-z0-9-]{1,80}$/i.test(value)) {
+        clean[key] = value
+      } else if (key === 'entry_point' && (value === 'recipe_list' || value === 'recipe_url')) {
         clean[key] = value
       } else if (key === 'method' && GROWTH_SHARE_METHODS.indexOf(value) !== -1) {
         clean[key] = value
@@ -78,6 +154,7 @@
       }
     }
     if (eventName === 'view_card_detail' && !clean.card_id) return null
+    if (eventName === 'add_to_deck' && (!clean.card_id || !clean.card_count)) return null
     if (eventName === 'copy_deck' && !clean.content_id) return null
     if (eventName === 'content_cta_click' && (!clean.content_id || !clean.destination_type)) return null
     if (eventName === 'deck_complete' && clean.card_count !== 40) return null
@@ -86,35 +163,49 @@
   }
 
   window.trackGrowthEvent = function (eventName, params) {
-    var clean = growthEventParams(eventName, params)
+    const clean = growthEventParams(eventName, params)
     if (clean === null) return
     window.trackEvent(eventName, clean)
   }
 
-  var sentOnce = new Set()
+  // 画面名は固定値のみ。URL・参照元・タイトルに自由入力が混ざるのを防ぐ。
+  const PANEL_NAMES = new Set(['search', 'deck', 'recipe', 'card_detail'])
+  window.trackPanelView = function (panelName) {
+    if (!PANEL_NAMES.has(panelName) || getConsent() !== 'granted' ||
+        !MEASUREMENT_ID || MEASUREMENT_ID === PLACEHOLDER || typeof window.gtag !== 'function') return false
+    window.trackEvent('panel_view', {
+      panel_name: panelName,
+      page_location: 'https://t1k2a.github.io/duelmasters-classic08-database/',
+      page_referrer: '',
+      page_title: 'デュエマ クラシック08 データベース',
+    })
+    return true
+  }
+
+  const sentOnce = new Set()
   window.trackEventOnce = function (key, eventName, params) {
     if (typeof key !== 'string' || !key || sentOnce.has(key)) return
-    var clean = growthEventParams(eventName, params)
+    const clean = growthEventParams(eventName, params)
     if (clean === null) return
     sentOnce.add(key)
     window.trackEvent(eventName, clean)
   }
 
   // 未設定（空 or プレースホルダ）なら安全側で何もしない。バナーもタグも出さない。
-  if (!MEASUREMENT_ID || MEASUREMENT_ID === PLACEHOLDER) return
+  if (testTraffic || !MEASUREMENT_ID || MEASUREMENT_ID === PLACEHOLDER) return
 
   // このスクリプト自身の src からサイトのベースパスを導出する。
   // GitHub Pages のサブパス配信でも、各ページの階層差に依存せずリンクできる。
-  var self = document.currentScript
-  var base = self ? self.src.replace(/js\/analytics\.js.*$/, '') : ''
-  var PRIVACY_URL = base + 'privacy/'
+  const self = document.currentScript
+  const base = self ? self.src.replace(/js\/analytics\.js.*$/, '') : ''
+  const PRIVACY_URL = base + 'privacy/'
 
   // 同意後にのみ gtag.js を読み込んで初期化する。
   function loadGtag() {
-    if (window.__gaLoaded) return
+    if (testTraffic || getConsent() !== 'granted' || window.__gaLoaded) return
     window.__gaLoaded = true
 
-    var s = document.createElement('script')
+    const s = document.createElement('script')
     s.async = true
     s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(MEASUREMENT_ID)
     document.head.appendChild(s)
@@ -123,6 +214,7 @@
     window.gtag = function () { window.dataLayer.push(arguments) }
     window.gtag('js', new Date())
     window.gtag('config', MEASUREMENT_ID, {
+      ...safePageContext(),
       anonymize_ip: true,
       allow_google_signals: false,
       allow_ad_personalization_signals: false,
@@ -130,13 +222,13 @@
   }
 
   function removeBanner() {
-    var el = document.getElementById('ga-consent-banner')
+    const el = document.getElementById('ga-consent-banner')
     if (el) el.remove()
   }
 
   function showBanner() {
     if (document.getElementById('ga-consent-banner')) return
-    var banner = document.createElement('div')
+    const banner = document.createElement('div')
     banner.id = 'ga-consent-banner'
     banner.className =
       'fixed bottom-0 inset-x-0 z-[60] bg-gray-900 text-white text-sm px-4 py-3 shadow-lg'
@@ -156,6 +248,7 @@
       setConsent('granted')
       removeBanner()
       loadGtag()
+      window.dispatchEvent(new Event('analytics-consent-granted'))
     })
     document.getElementById('ga-consent-reject').addEventListener('click', function () {
       setConsent('denied')
@@ -164,7 +257,7 @@
   }
 
   function init() {
-    var consent = getConsent()
+    const consent = getConsent()
     if (consent === 'granted') {
       loadGtag()
     } else if (consent === 'denied') {

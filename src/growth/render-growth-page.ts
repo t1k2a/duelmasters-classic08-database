@@ -46,12 +46,13 @@ const styles = `<style>
 :root{color-scheme:light dark;--bg:#f8fafc;--surface:#fff;--text:#172033;--muted:#5b6475;--line:#dbe2ea;--brand:#4f46e5;--soft:#eef2ff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;line-height:1.8}a{color:var(--brand)}header,main,footer{max-width:920px;margin:auto;padding:1.25rem}.brand{font-weight:800;text-decoration:none}.breadcrumb ol{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;padding:0;font-size:.875rem;color:var(--muted)}article,.hub-section{background:var(--surface);border:1px solid var(--line);border-radius:1rem;padding:clamp(1.25rem,4vw,2.5rem);box-shadow:0 12px 35px rgba(15,23,42,.06)}h1{font-size:clamp(1.8rem,6vw,3rem);line-height:1.25;margin:.25rem 0 1rem}h2{margin-top:2.25rem;line-height:1.4}.lead{font-size:1.1rem;color:var(--muted)}.cta{display:inline-block;background:var(--brand);color:#fff;text-decoration:none;font-weight:700;border-radius:.75rem;padding:.8rem 1.15rem;margin:1rem 0}.card-list,.guide-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.75rem;padding:0;list-style:none}.card-list a,.guide-card{display:block;border:1px solid var(--line);border-radius:.75rem;padding:1rem;text-decoration:none;background:var(--soft)}.guide-card p{color:var(--muted);margin:.5rem 0}.recipe-list{padding-left:1.25rem}.references{font-size:.925rem}.footer-note{font-size:.8rem;color:var(--muted);text-align:center}@media(prefers-color-scheme:dark){:root{--bg:#101522;--surface:#171e2d;--text:#eef2ff;--muted:#b7c0d2;--line:#334155;--brand:#a5b4fc;--soft:#232b40}.cta{background:#4f46e5;color:#fff}}
 </style>`
 
-function sharedHead(title: string, description: string, canonical: string, siteUrl: string): string {
+function sharedHead(title: string, description: string, canonical: string, siteUrl: string, depth: '../' | '../../'): string {
   const image = absoluteUrl(siteUrl, 'ogp.png')
   return `<meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(description)}">
+  <link rel="icon" type="image/png" sizes="192x192" href="${depth}icons/icon-192.png">
   <link rel="canonical" href="${escapeHtml(canonical)}">
   <meta property="og:type" content="article">
   <meta property="og:title" content="${escapeHtml(title)}">
@@ -142,6 +143,7 @@ export function renderGrowthPage(page: GrowthPage, context: GrowthRenderContext)
   const recipeBlock = recipe ? `<section aria-labelledby="recipe-heading">
       <h2 id="recipe-heading">収録サンプルレシピ</h2>
       <p>「${escapeHtml(recipe.name)}」を40枚の出発点として読み込みます。環境や好みに合わせて調整してください。</p>
+      <p><a href="${depth}recipe/?id=${encodeURIComponent(recipe.id)}&amp;utm_source=site&amp;utm_medium=guide&amp;utm_campaign=organic_growth">レシピ詳細を見る</a></p>
       <ul class="recipe-list">${recipe.cards.map(item => {
         const card = context.cardsById.get(item.id)
         return `<li>${card ? `<a href="${depth}card/${encodeURIComponent(item.id)}/">${escapeHtml(card.name)}</a>` : escapeHtml(item.id)} × ${item.count}</li>`
@@ -162,7 +164,7 @@ export function renderGrowthPage(page: GrowthPage, context: GrowthRenderContext)
   return `<!DOCTYPE html>
 <html lang="ja">
 <head>
-  ${sharedHead(title, page.description, canonical, context.siteUrl)}
+  ${sharedHead(title, page.description, canonical, context.siteUrl, depth)}
   <script type="application/ld+json">${scriptJson(article)}</script>
   <script type="application/ld+json">${scriptJson(breadcrumbs)}</script>
 </head>
@@ -205,7 +207,7 @@ export function renderGrowthHub(pages: GrowthPage[], context: GrowthRenderContex
   return `<!DOCTYPE html>
 <html lang="ja">
 <head>
-  ${sharedHead(title, description, canonical, context.siteUrl)}
+  ${sharedHead(title, description, canonical, context.siteUrl, '../')}
   <script type="application/ld+json">${scriptJson(breadcrumbs)}</script>
 </head>
 <body>

@@ -113,7 +113,7 @@ try {
   await page.waitForFunction(() => !document.getElementById('deckPanel').classList.contains('hidden'))
   assert.equal(await page.locator('#allow2009').isChecked(), true)
   assert.equal(await page.locator('#deckCountBadge').textContent(), '3')
-  assert.equal(await page.evaluate(() => new URL(buildDeckURL()).search), shared)
+  assert.equal(await page.evaluate(() => new URL(buildDeckURL()).search), '?d=32-1x2.promoy1-005')
   const imageFormat = await page.evaluate(async () => {
     const fillText = CanvasRenderingContext2D.prototype.fillText
     const toBlob = HTMLCanvasElement.prototype.toBlob

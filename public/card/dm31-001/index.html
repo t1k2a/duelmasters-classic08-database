@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>蒼狼スペルギア・ファントム - 2009年追加・クラシック08対象外</title>
   <meta name="description" content="このクリーチャーが攻撃する時、自分の山札の上から３枚を表向きにする。その中に呪文があれば、バトルゾーンにある相手のクリーチャーを１体選んで持ち主の手札に戻し、その後、表向きにした呪文のうち１枚を自分の手札に加えてもよい。表向きにした３枚の中にクロスギアがあれば、カードを１枚相手のマナゾーンから選んで持ち主の手札に戻し、その後、表向きにしたクロスギアのうち１枚を自分の手札に加えてもよい。その後、残りのカードを好きな順序で自分の山札の一番上に置く。">
+  <link rel="icon" type="image/png" sizes="192x192" href="../../icons/icon-192.png">
   <link rel="canonical" href="https://t1k2a.github.io/duelmasters-classic08-database/card/dm31-001/">
   <meta property="og:type" content="article">
   <meta property="og:title" content="蒼狼スペルギア・ファントム - 2009年追加・クラシック08対象外">
@@ -806,21 +807,21 @@ body {
             <span class="shop-badge">外部ショップ</span>
           </div>
           <div class="shop-grid">
-            <a href="https://www.surugaya.jp/search?category=5&search_word=%E3%83%87%E3%83%A5%E3%82%A8%E3%83%AB%E3%83%9E%E3%82%B9%E3%82%BF%E3%83%BC%E3%82%BA%20%E8%92%BC%E7%8B%BC%E3%82%B9%E3%83%9A%E3%83%AB%E3%82%AE%E3%82%A2%E3%83%BB%E3%83%95%E3%82%A1%E3%83%B3%E3%83%88%E3%83%A0"
+            <a href="https://www.suruga-ya.jp/" data-shop="surugaya" data-shop-query="蒼狼スペルギア・ファントム"
                target="_blank" rel="noopener noreferrer"
-               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm31-001',card_name:'蒼狼スペルギア・ファントム',shop:'surugaya'})"
+               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm31-001',card_name:&quot;蒼狼スペルギア・ファントム&quot;,shop:'surugaya'})"
                class="shop-card shop-surugaya">
               駿河屋
             </a>
-            <a href="https://jp.mercari.com/search?keyword=%E3%83%87%E3%83%A5%E3%82%A8%E3%83%AB%E3%83%9E%E3%82%B9%E3%82%BF%E3%83%BC%E3%82%BA%20%E8%92%BC%E7%8B%BC%E3%82%B9%E3%83%9A%E3%83%AB%E3%82%AE%E3%82%A2%E3%83%BB%E3%83%95%E3%82%A1%E3%83%B3%E3%83%88%E3%83%A0"
+            <a href="https://jp.mercari.com/" data-shop="mercari" data-shop-query="蒼狼スペルギア・ファントム"
                target="_blank" rel="noopener noreferrer"
-               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm31-001',card_name:'蒼狼スペルギア・ファントム',shop:'mercari'})"
+               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm31-001',card_name:&quot;蒼狼スペルギア・ファントム&quot;,shop:'mercari'})"
                class="shop-card shop-mercari">
               メルカリ
             </a>
-            <a href="https://www.ka-nabell.com/?act=sell_search&genre=dm&word=%E8%92%BC%E7%8B%BC%E3%82%B9%E3%83%9A%E3%83%AB%E3%82%AE%E3%82%A2%E3%83%BB%E3%83%95%E3%82%A1%E3%83%B3%E3%83%88%E3%83%A0"
+            <a href="https://www.ka-nabell.com/" data-shop="ka-nabell" data-shop-query="蒼狼スペルギア・ファントム"
                target="_blank" rel="noopener noreferrer"
-               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm31-001',card_name:'蒼狼スペルギア・ファントム',shop:'ka-nabell'})"
+               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm31-001',card_name:&quot;蒼狼スペルギア・ファントム&quot;,shop:'ka-nabell'})"
                class="shop-card shop-kanabell">
               カーナベル
             </a>
@@ -845,8 +846,8 @@ body {
   <div id="toast" role="status" aria-live="polite" aria-atomic="true" class="toast-msg"></div>
   <script>
 function shareCard() {
-  var url = "https://t1k2a.github.io/duelmasters-classic08-database/card/dm31-001/";
-  var title = "蒼狼スペルギア・ファントム - 2009年追加・クラシック08対象外";
+  const url = "https://t1k2a.github.io/duelmasters-classic08-database/card/dm31-001/";
+  const title = "蒼狼スペルギア・ファントム - 2009年追加・クラシック08対象外";
   if (navigator.share) {
     navigator.share({ title: title, text: title, url: url })
       .then(function () { showToast('共有しました'); })
@@ -864,7 +865,7 @@ function shareCard() {
     .catch(function () { showToast('コピーに失敗しました'); });
 }
 function showToast(msg) {
-  var t = document.getElementById('toast');
+  const t = document.getElementById('toast');
   if (!t) return;
   // display:none だとライブリージョンがアクセシビリティツリーから外れ、
   // textContent の更新が支援技術に通知されない。opacity で視覚的にのみ隠す。
@@ -873,6 +874,7 @@ function showToast(msg) {
   setTimeout(function () { t.classList.add('opacity-0', 'pointer-events-none'); }, 2000);
 }
 </script>
+  <script src="../../js/shop-links.js"></script>
   <script src="../../js/analytics-config.js"></script>
   <script src="../../js/analytics.js"></script>
 </body>

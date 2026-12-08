@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>超天星バルガライゾウ - 2009年追加・クラシック08対象外</title>
   <meta name="description" content="マナ進化GV - ドラゴンを３体自分のマナゾーンから選び、このクリーチャーをその上に重ねつつバトルゾーンに出す。 メテオバーン - このクリーチャーが攻撃する時、このクリーチャーの下にあるカードを３枚選び墓地に置いてもよい。そうした場合、自分の山札の上から３枚を表向きにする。その中から進化ではないドラゴンを好きな数、バトルゾーンに出してもよい。残りを墓地に置く。 T・ブレイカー(このクリーチャーはシールドを３枚ブレイクする)">
+  <link rel="icon" type="image/png" sizes="192x192" href="../../icons/icon-192.png">
   <link rel="canonical" href="https://t1k2a.github.io/duelmasters-classic08-database/card/dm34-005/">
   <meta property="og:type" content="article">
   <meta property="og:title" content="超天星バルガライゾウ - 2009年追加・クラシック08対象外">
@@ -808,21 +809,21 @@ body {
             <span class="shop-badge">外部ショップ</span>
           </div>
           <div class="shop-grid">
-            <a href="https://www.surugaya.jp/search?category=5&search_word=%E3%83%87%E3%83%A5%E3%82%A8%E3%83%AB%E3%83%9E%E3%82%B9%E3%82%BF%E3%83%BC%E3%82%BA%20%E8%B6%85%E5%A4%A9%E6%98%9F%E3%83%90%E3%83%AB%E3%82%AC%E3%83%A9%E3%82%A4%E3%82%BE%E3%82%A6"
+            <a href="https://www.suruga-ya.jp/" data-shop="surugaya" data-shop-query="超天星バルガライゾウ"
                target="_blank" rel="noopener noreferrer"
-               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm34-005',card_name:'超天星バルガライゾウ',shop:'surugaya'})"
+               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm34-005',card_name:&quot;超天星バルガライゾウ&quot;,shop:'surugaya'})"
                class="shop-card shop-surugaya">
               駿河屋
             </a>
-            <a href="https://jp.mercari.com/search?keyword=%E3%83%87%E3%83%A5%E3%82%A8%E3%83%AB%E3%83%9E%E3%82%B9%E3%82%BF%E3%83%BC%E3%82%BA%20%E8%B6%85%E5%A4%A9%E6%98%9F%E3%83%90%E3%83%AB%E3%82%AC%E3%83%A9%E3%82%A4%E3%82%BE%E3%82%A6"
+            <a href="https://jp.mercari.com/" data-shop="mercari" data-shop-query="超天星バルガライゾウ"
                target="_blank" rel="noopener noreferrer"
-               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm34-005',card_name:'超天星バルガライゾウ',shop:'mercari'})"
+               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm34-005',card_name:&quot;超天星バルガライゾウ&quot;,shop:'mercari'})"
                class="shop-card shop-mercari">
               メルカリ
             </a>
-            <a href="https://www.ka-nabell.com/?act=sell_search&genre=dm&word=%E8%B6%85%E5%A4%A9%E6%98%9F%E3%83%90%E3%83%AB%E3%82%AC%E3%83%A9%E3%82%A4%E3%82%BE%E3%82%A6"
+            <a href="https://www.ka-nabell.com/" data-shop="ka-nabell" data-shop-query="超天星バルガライゾウ"
                target="_blank" rel="noopener noreferrer"
-               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm34-005',card_name:'超天星バルガライゾウ',shop:'ka-nabell'})"
+               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm34-005',card_name:&quot;超天星バルガライゾウ&quot;,shop:'ka-nabell'})"
                class="shop-card shop-kanabell">
               カーナベル
             </a>
@@ -847,8 +848,8 @@ body {
   <div id="toast" role="status" aria-live="polite" aria-atomic="true" class="toast-msg"></div>
   <script>
 function shareCard() {
-  var url = "https://t1k2a.github.io/duelmasters-classic08-database/card/dm34-005/";
-  var title = "超天星バルガライゾウ - 2009年追加・クラシック08対象外";
+  const url = "https://t1k2a.github.io/duelmasters-classic08-database/card/dm34-005/";
+  const title = "超天星バルガライゾウ - 2009年追加・クラシック08対象外";
   if (navigator.share) {
     navigator.share({ title: title, text: title, url: url })
       .then(function () { showToast('共有しました'); })
@@ -866,7 +867,7 @@ function shareCard() {
     .catch(function () { showToast('コピーに失敗しました'); });
 }
 function showToast(msg) {
-  var t = document.getElementById('toast');
+  const t = document.getElementById('toast');
   if (!t) return;
   // display:none だとライブリージョンがアクセシビリティツリーから外れ、
   // textContent の更新が支援技術に通知されない。opacity で視覚的にのみ隠す。
@@ -875,6 +876,7 @@ function showToast(msg) {
   setTimeout(function () { t.classList.add('opacity-0', 'pointer-events-none'); }, 2000);
 }
 </script>
+  <script src="../../js/shop-links.js"></script>
   <script src="../../js/analytics-config.js"></script>
   <script src="../../js/analytics.js"></script>
 </body>

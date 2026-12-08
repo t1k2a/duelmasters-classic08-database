@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>封魔アウグルン - デュエルマスターズ クラシック08</title>
   <meta name="description" content="ブロッカー スリリング・スリー：フェニックス(このクリーチャーをバトルゾーンに出した時、自分の山札の上から３枚を表向きにする。表向きにしたフェニックス１体につき、次の能力を１回行ってもよい。その後、表向きにしたカードをすべて、好きな順序で山札の一番下に戻す) 相手のクリーチャーを１体破壊する。 このクリーチャーは攻撃することができない。">
+  <link rel="icon" type="image/png" sizes="192x192" href="../../icons/icon-192.png">
   <link rel="canonical" href="https://t1k2a.github.io/duelmasters-classic08-database/card/dm22-028/">
   <meta property="og:type" content="article">
   <meta property="og:title" content="封魔アウグルン - デュエルマスターズ クラシック08">
@@ -801,21 +802,21 @@ body {
             <span class="shop-badge">外部ショップ</span>
           </div>
           <div class="shop-grid">
-            <a href="https://www.surugaya.jp/search?category=5&search_word=%E3%83%87%E3%83%A5%E3%82%A8%E3%83%AB%E3%83%9E%E3%82%B9%E3%82%BF%E3%83%BC%E3%82%BA%20%E5%B0%81%E9%AD%94%E3%82%A2%E3%82%A6%E3%82%B0%E3%83%AB%E3%83%B3"
+            <a href="https://www.suruga-ya.jp/" data-shop="surugaya" data-shop-query="封魔アウグルン"
                target="_blank" rel="noopener noreferrer"
-               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm22-028',card_name:'封魔アウグルン',shop:'surugaya'})"
+               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm22-028',card_name:&quot;封魔アウグルン&quot;,shop:'surugaya'})"
                class="shop-card shop-surugaya">
               駿河屋
             </a>
-            <a href="https://jp.mercari.com/search?keyword=%E3%83%87%E3%83%A5%E3%82%A8%E3%83%AB%E3%83%9E%E3%82%B9%E3%82%BF%E3%83%BC%E3%82%BA%20%E5%B0%81%E9%AD%94%E3%82%A2%E3%82%A6%E3%82%B0%E3%83%AB%E3%83%B3"
+            <a href="https://jp.mercari.com/" data-shop="mercari" data-shop-query="封魔アウグルン"
                target="_blank" rel="noopener noreferrer"
-               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm22-028',card_name:'封魔アウグルン',shop:'mercari'})"
+               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm22-028',card_name:&quot;封魔アウグルン&quot;,shop:'mercari'})"
                class="shop-card shop-mercari">
               メルカリ
             </a>
-            <a href="https://www.ka-nabell.com/?act=sell_search&genre=dm&word=%E5%B0%81%E9%AD%94%E3%82%A2%E3%82%A6%E3%82%B0%E3%83%AB%E3%83%B3"
+            <a href="https://www.ka-nabell.com/" data-shop="ka-nabell" data-shop-query="封魔アウグルン"
                target="_blank" rel="noopener noreferrer"
-               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm22-028',card_name:'封魔アウグルン',shop:'ka-nabell'})"
+               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm22-028',card_name:&quot;封魔アウグルン&quot;,shop:'ka-nabell'})"
                class="shop-card shop-kanabell">
               カーナベル
             </a>
@@ -840,8 +841,8 @@ body {
   <div id="toast" role="status" aria-live="polite" aria-atomic="true" class="toast-msg"></div>
   <script>
 function shareCard() {
-  var url = "https://t1k2a.github.io/duelmasters-classic08-database/card/dm22-028/";
-  var title = "封魔アウグルン - デュエルマスターズ クラシック08";
+  const url = "https://t1k2a.github.io/duelmasters-classic08-database/card/dm22-028/";
+  const title = "封魔アウグルン - デュエルマスターズ クラシック08";
   if (navigator.share) {
     navigator.share({ title: title, text: title, url: url })
       .then(function () { showToast('共有しました'); })
@@ -859,7 +860,7 @@ function shareCard() {
     .catch(function () { showToast('コピーに失敗しました'); });
 }
 function showToast(msg) {
-  var t = document.getElementById('toast');
+  const t = document.getElementById('toast');
   if (!t) return;
   // display:none だとライブリージョンがアクセシビリティツリーから外れ、
   // textContent の更新が支援技術に通知されない。opacity で視覚的にのみ隠す。
@@ -868,6 +869,7 @@ function showToast(msg) {
   setTimeout(function () { t.classList.add('opacity-0', 'pointer-events-none'); }, 2000);
 }
 </script>
+  <script src="../../js/shop-links.js"></script>
   <script src="../../js/analytics-config.js"></script>
   <script src="../../js/analytics.js"></script>
 </body>

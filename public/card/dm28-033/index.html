@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>竜装 ザンゲキ・マッハアーマー - デュエルマスターズ クラシック08</title>
   <meta name="description" content="クロスギア このカードがどのクリーチャーにもクロスされていない時、自分のドラゴンとサムライ・クリーチャーの召喚コストを１少なくしてもよい。ただし、コストは１より少なくならない。 このカードがドラゴンまたはサムライにクロスされている時、バトルゾーンにある自分のドラゴンとサムライ・クリーチャーのパワーは+2000され、「スピードアタッカー」を得る。 このカードは、コストを支払わずに《ボルメテウス・武者・ドラゴン》にクロスしてもよい。">
+  <link rel="icon" type="image/png" sizes="192x192" href="../../icons/icon-192.png">
   <link rel="canonical" href="https://t1k2a.github.io/duelmasters-classic08-database/card/dm28-033/">
   <meta property="og:type" content="article">
   <meta property="og:title" content="竜装 ザンゲキ・マッハアーマー - デュエルマスターズ クラシック08">
@@ -797,21 +798,21 @@ body {
             <span class="shop-badge">外部ショップ</span>
           </div>
           <div class="shop-grid">
-            <a href="https://www.surugaya.jp/search?category=5&search_word=%E3%83%87%E3%83%A5%E3%82%A8%E3%83%AB%E3%83%9E%E3%82%B9%E3%82%BF%E3%83%BC%E3%82%BA%20%E7%AB%9C%E8%A3%85%20%E3%82%B6%E3%83%B3%E3%82%B2%E3%82%AD%E3%83%BB%E3%83%9E%E3%83%83%E3%83%8F%E3%82%A2%E3%83%BC%E3%83%9E%E3%83%BC"
+            <a href="https://www.suruga-ya.jp/" data-shop="surugaya" data-shop-query="竜装 ザンゲキ・マッハアーマー"
                target="_blank" rel="noopener noreferrer"
-               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm28-033',card_name:'竜装 ザンゲキ・マッハアーマー',shop:'surugaya'})"
+               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm28-033',card_name:&quot;竜装 ザンゲキ・マッハアーマー&quot;,shop:'surugaya'})"
                class="shop-card shop-surugaya">
               駿河屋
             </a>
-            <a href="https://jp.mercari.com/search?keyword=%E3%83%87%E3%83%A5%E3%82%A8%E3%83%AB%E3%83%9E%E3%82%B9%E3%82%BF%E3%83%BC%E3%82%BA%20%E7%AB%9C%E8%A3%85%20%E3%82%B6%E3%83%B3%E3%82%B2%E3%82%AD%E3%83%BB%E3%83%9E%E3%83%83%E3%83%8F%E3%82%A2%E3%83%BC%E3%83%9E%E3%83%BC"
+            <a href="https://jp.mercari.com/" data-shop="mercari" data-shop-query="竜装 ザンゲキ・マッハアーマー"
                target="_blank" rel="noopener noreferrer"
-               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm28-033',card_name:'竜装 ザンゲキ・マッハアーマー',shop:'mercari'})"
+               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm28-033',card_name:&quot;竜装 ザンゲキ・マッハアーマー&quot;,shop:'mercari'})"
                class="shop-card shop-mercari">
               メルカリ
             </a>
-            <a href="https://www.ka-nabell.com/?act=sell_search&genre=dm&word=%E7%AB%9C%E8%A3%85%20%E3%82%B6%E3%83%B3%E3%82%B2%E3%82%AD%E3%83%BB%E3%83%9E%E3%83%83%E3%83%8F%E3%82%A2%E3%83%BC%E3%83%9E%E3%83%BC"
+            <a href="https://www.ka-nabell.com/" data-shop="ka-nabell" data-shop-query="竜装 ザンゲキ・マッハアーマー"
                target="_blank" rel="noopener noreferrer"
-               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm28-033',card_name:'竜装 ザンゲキ・マッハアーマー',shop:'ka-nabell'})"
+               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'dm28-033',card_name:&quot;竜装 ザンゲキ・マッハアーマー&quot;,shop:'ka-nabell'})"
                class="shop-card shop-kanabell">
               カーナベル
             </a>
@@ -836,8 +837,8 @@ body {
   <div id="toast" role="status" aria-live="polite" aria-atomic="true" class="toast-msg"></div>
   <script>
 function shareCard() {
-  var url = "https://t1k2a.github.io/duelmasters-classic08-database/card/dm28-033/";
-  var title = "竜装 ザンゲキ・マッハアーマー - デュエルマスターズ クラシック08";
+  const url = "https://t1k2a.github.io/duelmasters-classic08-database/card/dm28-033/";
+  const title = "竜装 ザンゲキ・マッハアーマー - デュエルマスターズ クラシック08";
   if (navigator.share) {
     navigator.share({ title: title, text: title, url: url })
       .then(function () { showToast('共有しました'); })
@@ -855,7 +856,7 @@ function shareCard() {
     .catch(function () { showToast('コピーに失敗しました'); });
 }
 function showToast(msg) {
-  var t = document.getElementById('toast');
+  const t = document.getElementById('toast');
   if (!t) return;
   // display:none だとライブリージョンがアクセシビリティツリーから外れ、
   // textContent の更新が支援技術に通知されない。opacity で視覚的にのみ隠す。
@@ -864,6 +865,7 @@ function showToast(msg) {
   setTimeout(function () { t.classList.add('opacity-0', 'pointer-events-none'); }, 2000);
 }
 </script>
+  <script src="../../js/shop-links.js"></script>
   <script src="../../js/analytics-config.js"></script>
   <script src="../../js/analytics.js"></script>
 </body>

@@ -30,6 +30,7 @@ const CARDS_2009_FILE = join(PUBLIC_DIR, 'data/cards-2009.json')
 const RECIPES_FILE = join(PUBLIC_DIR, 'data/recipes.json')
 const META_FILE = join(PUBLIC_DIR, 'data/meta-decks.json')
 const GROWTH_CONTENT_FILE = join(__dirname, '../data/content/growth-pages.json')
+const STATIC_RECIPE_POLICY_FILE = join(__dirname, '../data/content/recipe-static-pages.json')
 
 const SITE = 'https://t1k2a.github.io/duelmasters-classic08-database'
 const IMG_BASE = 'https://dm.takaratomy.co.jp/wp-content/card/cardimage'
@@ -154,8 +155,8 @@ function xIntentUrl(shareTitle: string, shareUrl: string): string {
 function shareScript(shareTitle: string, shareUrl: string): string {
   return `<script>
 function shareCard() {
-  var url = ${scriptJson(shareUrl)};
-  var title = ${scriptJson(shareTitle)};
+  const url = ${scriptJson(shareUrl)};
+  const title = ${scriptJson(shareTitle)};
   if (navigator.share) {
     navigator.share({ title: title, text: title, url: url })
       .then(function () { showToast('共有しました'); })
@@ -173,7 +174,7 @@ function shareCard() {
     .catch(function () { showToast('コピーに失敗しました'); });
 }
 function showToast(msg) {
-  var t = document.getElementById('toast');
+  const t = document.getElementById('toast');
   if (!t) return;
   // display:none だとライブリージョンがアクセシビリティツリーから外れ、
   // textContent の更新が支援技術に通知されない。opacity で視覚的にのみ隠す。
@@ -187,7 +188,8 @@ function showToast(msg) {
 // 生成ページ（card/{id}/・recipe/{slug}/ いずれも2階層下）共通のフッター＋GA4スニペット。
 // 測定IDは public/js/analytics.js の1箇所で設定する（プレースホルダなら何もしない安全側実装）。
 // リダイレクトを廃止した実コンテンツページに載るため、同意バナー＋計測がそのまま機能する。
-const PAGE_FOOTER = `  <script src="../../js/analytics-config.js"></script>
+const PAGE_FOOTER = `  <script src="../../js/shop-links.js"></script>
+  <script src="../../js/analytics-config.js"></script>
   <script src="../../js/analytics.js"></script>`
 
 
@@ -980,6 +982,7 @@ function cardPageHtml(card: CardJson, relatedGuides: GrowthPage[] = [], productS
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(desc)}">
+  <link rel="icon" type="image/png" sizes="192x192" href="../../icons/icon-192.png">
   <link rel="canonical" href="${escapeHtml(url)}">
   <meta property="og:type" content="article">
   <meta property="og:title" content="${escapeHtml(title)}">
@@ -1086,21 +1089,21 @@ ${jsonLdEscape(jsonLd)}
             <span class="shop-badge">外部ショップ</span>
           </div>
           <div class="shop-grid">
-            <a href="https://www.surugaya.jp/search?category=5&search_word=${encodeURIComponent('デュエルマスターズ ' + card.name)}"
+            <a href="https://www.suruga-ya.jp/" data-shop="surugaya" data-shop-query="${escapeHtml(card.name)}"
                target="_blank" rel="noopener noreferrer"
-               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'${card.id}',card_name:'${escapeHtml(card.name)}',shop:'surugaya'})"
+               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'${card.id}',card_name:${escapeHtml(JSON.stringify(card.name))},shop:'surugaya'})"
                class="shop-card shop-surugaya">
               駿河屋
             </a>
-            <a href="https://jp.mercari.com/search?keyword=${encodeURIComponent('デュエルマスターズ ' + card.name)}"
+            <a href="https://jp.mercari.com/" data-shop="mercari" data-shop-query="${escapeHtml(card.name)}"
                target="_blank" rel="noopener noreferrer"
-               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'${card.id}',card_name:'${escapeHtml(card.name)}',shop:'mercari'})"
+               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'${card.id}',card_name:${escapeHtml(JSON.stringify(card.name))},shop:'mercari'})"
                class="shop-card shop-mercari">
               メルカリ
             </a>
-            <a href="https://www.ka-nabell.com/?act=sell_search&genre=dm&word=${encodeURIComponent(card.name)}"
+            <a href="https://www.ka-nabell.com/" data-shop="ka-nabell" data-shop-query="${escapeHtml(card.name)}"
                target="_blank" rel="noopener noreferrer"
-               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'${card.id}',card_name:'${escapeHtml(card.name)}',shop:'ka-nabell'})"
+               onclick="if(window.trackEvent)trackEvent('click_buy_card',{card_id:'${card.id}',card_name:${escapeHtml(JSON.stringify(card.name))},shop:'ka-nabell'})"
                class="shop-card shop-kanabell">
               カーナベル
             </a>
@@ -1231,6 +1234,7 @@ function deckPageHtml(opts: {
   byId: Map<string, CardJson>
   extraDesc?: string
   relatedGuide?: GrowthPage
+  commonDetail?: boolean
 }): string {
   const { pathSlug, redirectId, deckName, cards, civilizations, byId, extraDesc, relatedGuide } = opts
   const url = `${SITE}/recipe/${pathSlug}/`
@@ -1247,6 +1251,13 @@ function deckPageHtml(opts: {
     .trim()
   // recipe/{slug}/index.html から SPA トップへは2階層上（相対パス）。
   const appLink = `../../?recipe=${encodeURIComponent(redirectId)}`
+
+  const detailRedirect = opts.commonDetail
+    ? `const detail = new URL('../', location.href);
+      detail.search = location.search;
+      detail.searchParams.set('id', ${jsonLdEscape(JSON.stringify(pathSlug))});
+      window.location.replace(detail.href);`
+    : `window.location.replace('${escapeHtml(appLink)}');`
 
   const jsonLd = JSON.stringify({
     '@context': 'https://schema.org',
@@ -1267,6 +1278,7 @@ function deckPageHtml(opts: {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(desc)}">
+  <link rel="icon" type="image/png" sizes="192x192" href="../../icons/icon-192.png">
   <link rel="canonical" href="${escapeHtml(url)}">
   <meta property="og:type" content="article">
   <meta property="og:title" content="${escapeHtml(title)}">
@@ -1284,7 +1296,7 @@ ${jsonLdEscape(jsonLd)}
   </script>
   <script>
     if (!/bot|googlebot|crawler|spider|robot|crawling|facebookexternalhit|slurp|flipboard/i.test(navigator.userAgent)) {
-      window.location.replace('${escapeHtml(appLink)}');
+      ${detailRedirect}
     }
   </script>
 </head>
@@ -1309,15 +1321,15 @@ ${jsonLdEscape(jsonLd)}
         <span class="text-[10px] text-gray-400 font-normal">一括検索</span>
       </p>
       <div class="grid grid-cols-2 gap-2">
-        <a href="https://jp.mercari.com/search?keyword=${encodeURIComponent('デュエルマスターズ ' + (deckName || 'クラシック08 デッキ'))}"
+        <a href="https://jp.mercari.com/" data-shop="mercari" data-shop-query="${escapeHtml((deckName || 'クラシック08 デッキ'))}"
            target="_blank" rel="noopener noreferrer"
-           onclick="if(window.trackEvent)trackEvent('click_buy_deck',{deck_name:'${escapeHtml(deckName || '')}',shop:'mercari'})"
+           onclick="if(window.trackEvent)trackEvent('click_buy_deck',{deck_name:${escapeHtml(JSON.stringify(deckName || ''))},shop:'mercari'})"
            class="text-center py-2 px-3 rounded-lg border border-red-300 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-medium transition-colors">
           メルカリで探す
         </a>
-        <a href="https://www.surugaya.jp/search?category=5&search_word=${encodeURIComponent('デュエルマスターズ ' + (deckName || 'クラシック08 デッキ'))}"
+        <a href="https://www.suruga-ya.jp/" data-shop="surugaya" data-shop-query="${escapeHtml((deckName || 'クラシック08 デッキ'))}"
            target="_blank" rel="noopener noreferrer"
-           onclick="if(window.trackEvent)trackEvent('click_buy_deck',{deck_name:'${escapeHtml(deckName || '')}',shop:'surugaya'})"
+           onclick="if(window.trackEvent)trackEvent('click_buy_deck',{deck_name:${escapeHtml(JSON.stringify(deckName || ''))},shop:'surugaya'})"
            class="text-center py-2 px-3 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-medium transition-colors">
           駿河屋で探す
         </a>
@@ -1339,17 +1351,30 @@ async function main() {
   await mkdir(join(PUBLIC_DIR, 'css'), { recursive: true })
   await writeFile(join(PUBLIC_DIR, 'css/card-page.css'), CARD_PAGE_CSS.trim())
 
-  const [cards, recipes, metaDecks, growthInput, catalog2009]: [CardJson[], RecipeJson[], MetaDeckJson[], unknown, Catalog2009] = await Promise.all([
+  const [cards, recipes, metaDecks, growthInput, staticPolicy, catalog2009]: [
+    CardJson[], RecipeJson[], MetaDeckJson[], unknown, { lastPublishedId: number; additionalIds: string[] }, Catalog2009,
+  ] = await Promise.all([
     readFile(CARDS_FILE, 'utf-8').then(JSON.parse),
     readFile(RECIPES_FILE, 'utf-8').then(JSON.parse),
     readFile(META_FILE, 'utf-8').then(JSON.parse),
     readFile(GROWTH_CONTENT_FILE, 'utf-8').then(JSON.parse),
+    readFile(STATIC_RECIPE_POLICY_FILE, 'utf-8').then(JSON.parse),
     readFile(CARDS_2009_FILE, 'utf-8').then(JSON.parse),
   ])
   verify2009Catalog(cards, catalog2009.cards)
   const detailCards = [...cards, ...catalog2009.cards]
   const byId = new Map(cards.map(c => [c.id, c]))
   const { pages: growthPages } = validateGrowthPages(growthInput, { cards, recipes })
+  const staticRecipeIds = new Set(recipes.filter(recipe =>
+    Number(recipe.id.slice(4)) <= staticPolicy.lastPublishedId || staticPolicy.additionalIds.includes(recipe.id),
+  ).map(recipe => recipe.id))
+  for (const page of growthPages) {
+    if (page.featuredRecipeId && !staticRecipeIds.has(page.featuredRecipeId)) {
+      throw new Error(`Register the featured recipe in recipe-static-pages.json: ${page.featuredRecipeId}`)
+    }
+  }
+  await writeFile(join(PUBLIC_DIR, 'js/recipe-static-pages.js'),
+    `// Generated from data/content/recipe-static-pages.json by build:card-pages.\nwindow.recipeStaticPages = ${jsonLdEscape(JSON.stringify(staticPolicy))};\n`)
   const changedSitemapUrls = new Set<string>()
   const growthChangeFile = join(PUBLIC_DIR, 'data/.growth-pages-changes.json')
   const changedGrowthUrls = await readFile(growthChangeFile, 'utf8')
@@ -1392,6 +1417,9 @@ async function main() {
   let recipePages = 0
   const recipeUrls: string[] = []
   for (const recipe of recipes) {
+    if (!/^rcp-\d{4,}$/.test(recipe.id)) throw new Error(`Invalid recipe ID: ${recipe.id}`)
+    const relatedGuide = guideByRecipeId.get(recipe.id)
+    if (!staticRecipeIds.has(recipe.id)) continue
     const dir = join(PUBLIC_DIR, 'recipe', recipe.id)
     await mkdir(dir, { recursive: true })
     const url = `${SITE}/recipe/${recipe.id}/`
@@ -1405,7 +1433,8 @@ async function main() {
         civilizations: recipe.civilizations ?? [],
         byId,
         extraDesc: recipe.archetype ? `アーキタイプ: ${recipe.archetype}。` : undefined,
-        relatedGuide: guideByRecipeId.get(recipe.id),
+        relatedGuide,
+        commonDetail: recipe.id === 'rcp-1756',
       }),
     )) {
       changedSitemapUrls.add(url)
@@ -1463,6 +1492,7 @@ async function main() {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(desc)}">
+  <link rel="icon" type="image/png" sizes="192x192" href="../../icons/icon-192.png">
   <link rel="canonical" href="${escapeHtml(url)}">
   <meta property="og:type" content="article">
   <meta property="og:title" content="${escapeHtml(title)}">
@@ -1507,15 +1537,15 @@ ${jsonLdEscape(jsonLd)}
         <span class="text-[10px] text-gray-400 font-normal">一括検索</span>
       </p>
       <div class="grid grid-cols-2 gap-2">
-        <a href="https://jp.mercari.com/search?keyword=${encodeURIComponent('デュエルマスターズ ' + deck.name)}"
+        <a href="https://jp.mercari.com/" data-shop="mercari" data-shop-query="${escapeHtml(deck.name)}"
            target="_blank" rel="noopener noreferrer"
-           onclick="if(window.trackEvent)trackEvent('click_buy_deck',{deck_name:'${escapeHtml(deck.name)}',shop:'mercari',is_meta:true})"
+           onclick="if(window.trackEvent)trackEvent('click_buy_deck',{deck_name:${escapeHtml(JSON.stringify(deck.name))},shop:'mercari',is_meta:true})"
            class="text-center py-2 px-3 rounded-lg border border-red-300 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-medium transition-colors">
           メルカリで探す
         </a>
-        <a href="https://www.surugaya.jp/search?category=5&search_word=${encodeURIComponent('デュエルマスターズ ' + deck.name)}"
+        <a href="https://www.suruga-ya.jp/" data-shop="surugaya" data-shop-query="${escapeHtml(deck.name)}"
            target="_blank" rel="noopener noreferrer"
-           onclick="if(window.trackEvent)trackEvent('click_buy_deck',{deck_name:'${escapeHtml(deck.name)}',shop:'surugaya',is_meta:true})"
+           onclick="if(window.trackEvent)trackEvent('click_buy_deck',{deck_name:${escapeHtml(JSON.stringify(deck.name))},shop:'surugaya',is_meta:true})"
            class="text-center py-2 px-3 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-medium transition-colors">
           駿河屋で探す
         </a>
