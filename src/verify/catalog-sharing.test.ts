@@ -12,6 +12,7 @@ function harness(search = '', existing: unknown[] = []) {
   const calls: string[] = [];
   const context = vm.createContext({
     CARDS: cards, DECK_MAX: 40, CARD_MAX: 4, deck: existing,
+    catalog2009Ready: true, savedDeckUnavailable: false, cardIds2009: new Set(),
     URLSearchParams, location: { search }, atob, escape, decodeURIComponent,
     confirm: () => true, saveDeck: () => calls.push('save'),
     renderDeckBadge: () => calls.push('badge'), updateDeckTitle: () => calls.push('title'),
@@ -30,7 +31,7 @@ test('全カタログのDM・DMC・プロモIDと枚数が共有URLを往復す�
   assert.ok(cards.some(card => card.id.startsWith('promoy')));
   for (const card of cards) {
     const input = [{ id: card.id, count: 4 }];
-    const restored = context.decodeDeck(context.encodeDeck(input));
+    const restored = context.validateSharedDeck(context.decodeDeck(context.encodeDeck(input)));
     assert.deepEqual(plain(restored), [{ ...input[0], name: card.name }], card.id);
   }
   assert.equal(context.encodeCardId('dm06-008'), '6-8');

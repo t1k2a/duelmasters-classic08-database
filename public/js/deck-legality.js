@@ -17,8 +17,15 @@ function countByName(deck, name) {
         .filter(e => e.name === name)
         .reduce((sum, e) => sum + (e.count || 0), 0);
 }
-function checkDeckLegality(deck, restrictionList) {
+function checkDeckLegality(deck, restrictionList, additionalCardIds = new Set()) {
     const violations = [];
+    const outsidePool = deck.filter(entry => entry.count > 0 && additionalCardIds.has(entry.id));
+    if (outsidePool.length) {
+        violations.push({
+            type: 'out-of-pool',
+            message: `${outsidePool.map(entry => `《${entry.name}》`).join('')}は2009年追加カードのため、クラシック08対象外です。`,
+        });
+    }
     const total = deck.reduce((sum, e) => sum + (e.count || 0), 0);
     if (total !== DECK_SIZE) {
         violations.push({

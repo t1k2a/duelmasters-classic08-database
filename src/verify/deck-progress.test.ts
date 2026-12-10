@@ -34,7 +34,7 @@ test('枚数不足は進捗、禁止・制限・超過は警告として分離�
 test('追加成功のみ計測し、40枚到達イベントを重複させない', () => {
   const code = html.slice(html.indexOf('function deckTotalCount('), html.indexOf('function removeFromDeck('));
   const events: any[] = [];
-  const c = vm.createContext({ CARDS: Array.from({ length: 12 }, (_, i) => ({ id: `c-${i}`, name: `カード${i}` })), deck: [], DECK_MAX: 40, CARD_MAX: 4,
+  const c = vm.createContext({ CARDS: Array.from({ length: 12 }, (_, i) => ({ id: `c-${i}`, name: `カード${i}` })), deck: [], DECK_MAX: 40, CARD_MAX: 4, savedDeckUnavailable: false, cardIds2009: new Set(),
     saveDeck() {}, renderDeckBadge() {}, renderDeckPanel() {}, updateDetailDeckProgress() {}, showToast() {},
     document: { getElementById: () => ({ classList: { contains: () => true } }) },
     window: { trackGrowthEvent: (...args: any[]) => events.push(JSON.parse(JSON.stringify(args))) } });

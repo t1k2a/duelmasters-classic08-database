@@ -14,7 +14,7 @@ function harness() {
   let saved = JSON.stringify(previous);
   const events: unknown[] = [], calls: string[] = [];
   const context = vm.createContext({
-    deck: structuredClone(previous), DECK_MAX: 40, CARD_MAX: 4, CARDS: cards,
+    deck: structuredClone(previous), DECK_MAX: 40, CARD_MAX: 4, savedDeckUnavailable: false, cardIds2009: new Set(), CARDS: cards,
     cardsReady: Promise.resolve(true),
     recipeLoader: { data: [structuredClone(recipe)], load: async () => [structuredClone(recipe)] },
     restoredRecipeId: 'previous', setSharedRecipeNotice() {}, closeDetail() {},

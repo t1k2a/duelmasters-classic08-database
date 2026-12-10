@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v12-static-tailwind';
+const CACHE_VERSION = 'v13-cards-2009';
 const CACHE_PREFIX = 'dmc08-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 
@@ -34,6 +34,7 @@ const RECIPE_URLS = [
 // stale-while-revalidate 対象（スコープ基準の絶対 URL）
 const SWR_URLS = [
   './cards.json',
+  './data/cards-2009.json',
   './data/hall-of-fame.json',
 ].map((p) => new URL(p, SCOPE).toString()).concat(RECIPE_URLS);
 

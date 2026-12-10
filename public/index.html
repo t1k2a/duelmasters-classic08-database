@@ -153,6 +153,10 @@
         <button id="resetSearchBtn" type="button" onclick="resetSearchFilters()" class="text-xs text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-2">条件をクリア</button>
       </div>
       <div id="filterPanelBody" class="hidden px-4 pb-3">
+        <label class="flex items-center gap-2 mb-2 text-xs text-gray-700 dark:text-slate-200">
+          <input type="checkbox" id="include2009" disabled autocomplete="off">
+          2009年追加カードを含める <span id="count2009"></span>
+        </label>
       <div class="mt-3 space-y-2">
         <!-- 絞り込み セクション -->
         <p class="text-[10px] font-semibold text-gray-400 uppercase tracking-wide">絞り込み</p>
@@ -328,7 +332,11 @@
       </div>
 
       <div id="deckCivBars" class="space-y-1 mb-3"></div>
-      <div id="deckLegality" class="mb-3"></div>
+      <label class="flex items-center gap-2 mb-3 text-sm text-gray-700 dark:text-slate-200">
+        <input type="checkbox" id="allow2009" disabled autocomplete="off">
+        2009年追加カードを使う（非公式）
+      </label>
+      <div id="deckLegality" class="mb-3" aria-live="polite"></div>
       <div id="deckRelatedGuide" class="hidden mb-3 rounded-lg border border-indigo-100 bg-indigo-50 p-3 text-sm"></div>
       <div id="deckCardList" class="divide-y divide-gray-100 mb-4"></div>
       <div class="flex gap-2">
@@ -415,6 +423,12 @@ const RENDER_PAGE = 100;
 let renderOffset = 0;
 let lastResults = [];
 let CARDS = [];
+let classicCards = [];
+let reprints2009 = {};
+let catalog2009Ready = false;
+const cardIds2009 = new Set();
+const LABEL_2009 = '2009年追加・クラシック08対象外';
+const NOTICE_2009 = 'このカードはクラシック08の対象外です。対戦相手やイベント主催者が2009年のカードの使用を認めている場合にのみお使いください。';
 let DM_SET_MAP = new Map();
 let RESTRICTION_MAP = new Map();
 let restrictionsLoaded = false;
@@ -470,17 +484,36 @@ function isClassic05(card) {
   return false;
 }
 
+function searchPool() {
+  return document.getElementById('include2009').checked ? CARDS : classicCards;
+}
+
+function refreshCatalogFilters() {
+  const cards = searchPool();
+  DM_SET_MAP = buildSetMap(cards);
+  populateSetSelects();
+  populateRaceSelect(cards);
+}
+
+function replaceFilterOptions(id, options) {
+  const select = document.getElementById(id);
+  const previous = select.value;
+  select.replaceChildren(select.options[0]);
+  select.insertAdjacentHTML('beforeend', options);
+  if (Array.from(select.options).some(o => o.value === previous)) select.value = previous;
+}
+
 function populateSetSelects() {
   const dmOpts = Array.from(DM_SET_MAP.entries())
     .filter(([c]) => /^DM-\d+$/.test(c))
     .sort((a, b) => parseInt(a[0].slice(3)) - parseInt(b[0].slice(3)))
-    .map(([code, name]) => `<option value="${code}">${name}</option>`)
+    .map(([code, name]) => `<option value="${escapeHtml(code)}">${escapeHtml(name)}</option>`)
     .join('');
 
   const dmcOpts = Array.from(DM_SET_MAP.entries())
     .filter(([c]) => /^DMC-\d+$/.test(c))
     .sort((a, b) => parseInt(a[0].slice(4)) - parseInt(b[0].slice(4)))
-    .map(([code, name]) => `<option value="${code}">${name}</option>`)
+    .map(([code, name]) => `<option value="${escapeHtml(code)}">${escapeHtml(name)}</option>`)
     .join('');
 
   const promoOpts = Array.from(DM_SET_MAP.entries())
@@ -492,47 +525,58 @@ function populateSetSelects() {
   let opts = dmOpts;
   if (dmcOpts) opts += `<optgroup label="構築済みデッキ (DMC)">${dmcOpts}</optgroup>`;
   if (promoOpts) opts += `<optgroup label="プロモカード (PROMO)">${promoOpts}</optgroup>`;
-  document.getElementById('mobileSetFilter').insertAdjacentHTML('beforeend', opts);
+  replaceFilterOptions('mobileSetFilter', opts);
 }
 
-function populateRaceSelect() {
+function populateRaceSelect(cards) {
   const races = new Set();
-  for (const card of CARDS) {
+  for (const card of cards) {
     for (const r of card.races) races.add(r);
   }
   const opts = Array.from(races)
     .sort((a, b) => a.localeCompare(b, 'ja'))
-    .map(r => `<option value="${r}">${r}</option>`)
+    .map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`)
     .join('');
-  document.getElementById('mobileRaceFilter').insertAdjacentHTML('beforeend', opts);
+  replaceFilterOptions('mobileRaceFilter', opts);
 }
 
-const cardsReady = fetch('cards.json')
-  .then(r => {
-    if (!r.ok) throw new Error('Card request failed');
-    return r.json();
-  })
-  .then(data => {
-    CARDS = data;
-    loadDeck();
-    renderDeckBadge();
-    CARDS.forEach(c => { c._kana = normalizeKana(c.name); })
-    DM_SET_MAP = buildSetMap(CARDS);
-    populateSetSelects();
-    populateRaceSelect();
-    document.getElementById('loadingMsg')?.remove();
-    document.getElementById('cardCountBadge').textContent = `${CARDS.length.toLocaleString()} 枚収録`;
-    applyURLParams();
-    updateViewButtons();
-    renderTodayPick();
-    renderList();
-    return true;
-  })
-  .catch(() => {
-    const loading = document.getElementById('loadingMsg');
-    if (loading) loading.textContent = '読み込みに失敗しました。';
-    return false;
+function fetchCatalogJSON(path) {
+  return fetch(path).then(response => {
+    if (!response.ok) throw new Error(path);
+    return response.json();
   });
+}
+
+const cardsReady = Promise.all([
+  fetchCatalogJSON('cards.json'),
+  fetchCatalogJSON('data/cards-2009.json').catch(() => null),
+]).then(([classic, extra]) => {
+  classicCards = classic;
+  const additional = Array.isArray(extra?.cards) && extra.reprints ? extra.cards : [];
+  catalog2009Ready = Array.isArray(extra?.cards) && !!extra.reprints;
+  if (catalog2009Ready) reprints2009 = extra.reprints;
+  additional.forEach(c => cardIds2009.add(c.id));
+  document.getElementById('include2009').disabled = !catalog2009Ready;
+  document.getElementById('allow2009').disabled = !catalog2009Ready;
+  document.getElementById('count2009').textContent = catalog2009Ready
+    ? `（${additional.length.toLocaleString()}枚）` : '（読込失敗）';
+  CARDS = [...classicCards, ...additional];
+  loadDeck();
+  renderDeckBadge();
+  CARDS.forEach(c => { c._kana = normalizeKana(c.name); });
+  document.getElementById('cardCountBadge').textContent = `${classicCards.length.toLocaleString()} 枚収録`;
+  applyURLParams();
+  updateViewButtons();
+  renderTodayPick();
+  renderList();
+  document.getElementById('loadingMsg')?.remove();
+  if (!document.getElementById('deckPanel').classList.contains('hidden')) renderDeckPanel();
+  return true;
+}).catch(() => {
+  const loading = document.getElementById('loadingMsg');
+  if (loading) loading.textContent = '読み込みに失敗しました。';
+  return false;
+});
 
 // クラシック08 は公式の殿堂レギュレーションとは別の独自制限リストを持つ。
 // 公式でプレミアム殿堂（使用禁止）のカードでも、本フォーマットでは制限（1枚まで）や
@@ -668,7 +712,8 @@ function getFilters() {
 
 function filterCards() {
   const { text, kana, civs, costFilter, type, setCode, race, powerFilter, rarity, ability, classic05 } = getFilters();
-  return CARDS.filter(c => {
+  const include2009 = document.getElementById('include2009').checked;
+  return searchPool().filter(c => {
     if (classic05 && !isClassic05(c)) return false;
     if (text && !c._kana.includes(kana) && !(c.text || '').toLowerCase().includes(text.toLowerCase())) return false;
     if (civs.length && !c.civilizations.some(cv => civs.includes(cv))) return false;
@@ -678,7 +723,8 @@ function filterCards() {
       if (costFilter.mode === 'range' && (c.cost === null || c.cost < costFilter.n || c.cost > costFilter.n2)) return false;
     }
     if (type && c.cardType !== type) return false;
-    if (setCode && !c.printings.some(p => p.setCode === setCode)) return false;
+    if (setCode && !c.printings.some(p => p.setCode === setCode) &&
+        !(include2009 && reprints2009[c.id]?.some(p => p.setCode === setCode))) return false;
     if (race && !c.races.includes(race)) return false;
     if (powerFilter) {
       if (c.power === null) return false;
@@ -726,6 +772,12 @@ function sortCards(cards) {
   });
 }
 
+function scope2009Badge(c) {
+  return c?.pool === '2009'
+    ? `<div class="mt-0.5 text-xs font-semibold text-amber-800 bg-amber-50 rounded px-1">${LABEL_2009}</div>`
+    : '';
+}
+
 function cardRowHTML(c) {
   const p = c.printings[0] || {};
   const term = currentSearchTerm();
@@ -747,6 +799,7 @@ function cardRowHTML(c) {
             <div class="font-semibold text-sm text-gray-900 truncate">${highlight(escapeHtml(c.name), term)}${restrictionBadge(c.name) ? ` ${restrictionBadge(c.name)}` : ''}</div>
             <div class="text-xs text-gray-500 mt-0.5 truncate">${highlight(escapeHtml(c.cardType), term)}・${civBadge(c.civilizations)}・${c.cost ?? '—'}コスト${c.power !== null ? ` / ${c.power.toLocaleString()}P` : ''}</div>
             ${c.races.length ? `<div class="text-xs text-gray-400 truncate">${highlight(escapeHtml(c.races.join('/')), term)}</div>` : ''}
+            ${scope2009Badge(c)}
           </div>
           <div class="text-right shrink-0 min-w-0 max-w-[88px]">
             <div class="text-xs ${rarityClass(c.rarity)}">${c.rarity ?? ''}</div>
@@ -773,6 +826,7 @@ function cardCellHTML(c) {
         class="w-full aspect-[5/7] object-cover rounded bg-gray-100">
       <div class="card-img-placeholder w-full aspect-[5/7] rounded bg-gray-100 hidden items-center justify-center text-gray-300 text-3xl">🎴</div>
       <div class="font-semibold text-xs text-gray-900 mt-1 leading-snug line-clamp-2">${highlight(escapeHtml(c.name), term)}${restrictionBadge(c.name) ? ` ${restrictionBadge(c.name)}` : ''}</div>
+      ${scope2009Badge(c)}
     </div>`;
 }
 
@@ -807,7 +861,7 @@ function renderList() {
   lastResults = sortCards(filterCards());
   renderOffset = 0;
   applyListContainerClass();
-  document.getElementById('resultCount').textContent = `${CARDS.length.toLocaleString()}件中 ${lastResults.length.toLocaleString()}件`;
+  document.getElementById('resultCount').textContent = `${searchPool().length.toLocaleString()}件中 ${lastResults.length.toLocaleString()}件`;
   const slice = lastResults.slice(0, RENDER_PAGE);
   document.getElementById('cardList').innerHTML = slice.length ? slice.map(cardItemHTML).join('') : `
     <div id="searchEmptyState" class="px-4 py-8 text-center text-gray-600 text-sm" role="status">
@@ -974,7 +1028,7 @@ function returnToRecipeCard() {
 
 function relatedCardsHTML(c) {
   if (!c.races || !c.races.length) return '';
-  const related = CARDS.filter(x =>
+  const related = (c.pool === '2009' ? searchPool() : classicCards).filter(x =>
     x.id !== c.id && x.races && x.races.some(r => c.races.includes(r))
   ).slice(0, 6);
   if (!related.length) return '';
@@ -1041,8 +1095,8 @@ function updateDetailRestrictions() {
 }
 
 function detailHTML(c) {
-  const dmPrintings = c.printings.map(pr =>
-    `<span class="inline-block bg-gray-100 text-gray-600 text-xs rounded px-2 py-0.5">${pr.setCode} ${pr.cardNumber} <span class="${rarityClass(pr.rarity)}">${pr.rarity ?? ''}</span></span>`
+  const dmPrintings = [...c.printings, ...(reprints2009[c.id] || [])].map(pr =>
+    `<span class="inline-block bg-gray-100 text-gray-600 text-xs rounded px-2 py-0.5">${escapeHtml(pr.setCode)} ${escapeHtml(pr.cardNumber)} <span class="${escapeHtml(rarityClass(pr.rarity))}">${escapeHtml(pr.rarity ?? '')}</span></span>`
   ).join(' ');
 
   const dmcSets = (c.setsContaining || [])
@@ -1064,6 +1118,8 @@ function detailHTML(c) {
           class="rounded-lg shadow-md max-w-[200px] w-full">
       </div>
       <div class="flex flex-wrap gap-1">${civBadge(c.civilizations)}</div>
+      ${scope2009Badge(c)}
+      ${c.pool === '2009' ? `<p class="text-sm">${NOTICE_2009}</p>` : ''}
       <div id="detailRestrictedCombo" ${comboHTML ? '' : 'hidden'}>${comboHTML}</div>
       <button onclick="addToDeck('${c.id}')"
         class="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm rounded-lg py-2 font-medium">
@@ -1073,11 +1129,11 @@ function detailHTML(c) {
         <p id="detailDeckProgress" role="status" aria-live="polite" aria-atomic="true" class="text-gray-600">${detailDeckProgressText(c.id)}</p>
         <button type="button" onclick="viewDeckFromDetail()" class="text-indigo-600 underline font-medium">デッキを見る</button>
       </div>
-      <div id="detailRecipeButton">
+      ${c.pool === '2009' ? '' : `<div id="detailRecipeButton">
         <button type="button" onclick="showRecipes(this)"
           class="w-full bg-white border border-indigo-300 text-indigo-700 hover:bg-indigo-50 text-sm rounded-lg py-2 font-medium">関連デッキを見る</button>
         <p id="detailRecipeStatus" role="status" class="text-sm text-gray-600"></p>
-      </div>
+      </div>`}
       <table class="text-sm w-full">
         <tr><td class="text-gray-500 pr-3 py-0.5 w-24">カードの種類</td><td class="font-medium">${escapeHtml(c.cardType)}</td></tr>
         <tr><td class="text-gray-500 pr-3 py-0.5">コスト</td><td class="font-medium">${c.cost ?? '—'}</td></tr>
@@ -1206,6 +1262,7 @@ function currentSearchParams() {
   set('rarity', document.getElementById('rarityFilter').value);
   set('ability', document.getElementById('abilityFilter').value);
   set('c05', document.getElementById('classic05Filter').checked ? '1' : '');
+  set('include2009', document.getElementById('include2009').checked ? '1' : '');
   set('sortKey', document.getElementById('sortKey').value);
   set('sortDir', document.getElementById('sortDir').value === 'asc' ? '' : 'desc');
   return params;
@@ -1248,6 +1305,8 @@ async function shareSearch() {
 
 function applyURLParams() {
   const params = new URLSearchParams(location.search);
+  document.getElementById('include2009').checked = catalog2009Ready && params.get('include2009') === '1';
+  refreshCatalogFilters();
   if (params.has('q')) document.getElementById('textSearch').value = params.get('q');
   if (params.has('type')) document.getElementById('mobileCardType').value = params.get('type');
   if (params.has('cost')) document.getElementById('mobileCostMax').value = params.get('cost');
@@ -1276,6 +1335,11 @@ function applyURLParams() {
 ['textSearch','mobileCardType','mobileCostMax','mobileSetFilter','mobileRaceFilter','powerFilter','rarityFilter','abilityFilter','classic05Filter','sortKey','sortDir']
   .forEach(id => document.getElementById(id)?.addEventListener('input', scheduleUpdate));
 
+document.getElementById('include2009').addEventListener('change', () => {
+  refreshCatalogFilters();
+  scheduleUpdate();
+});
+
 // ---- 検索・絞り込みパネルの開閉 ----
 // 保存値が無い初回は折りたたみ（'0' のときだけ展開）
 function applyFilterPanelCollapsed() {
@@ -1293,6 +1357,8 @@ function resetSearchFilters() {
   });
   document.getElementById('sortDir').value = 'asc';
   document.getElementById('classic05Filter').checked = false;
+  document.getElementById('include2009').checked = false;
+  refreshCatalogFilters();
   mobileCivFilter = new Set(['光','水','闇','火','自然']);
   document.querySelectorAll('#mobileCivTags button[data-civ]').forEach(btn => {
     btn.classList.remove('opacity-30');
@@ -1321,10 +1387,10 @@ function todaySeed() {
 }
 
 function renderTodayPick() {
-  if (!CARDS.length) return;
+  if (!classicCards.length) return;
   const banner = document.getElementById('todayPick');
   if (localStorage.getItem(TODAY_HIDE_KEY) === '1') { banner.classList.add('hidden'); return; }
-  const card = CARDS[todaySeed() % CARDS.length];
+  const card = classicCards[todaySeed() % classicCards.length];
   document.getElementById('todayPickBody').innerHTML = `
     <img src="https://dm.takaratomy.co.jp/wp-content/card/cardimage/${card.id}.jpg"
       alt="" loading="lazy" onerror="this.style.display='none'"
@@ -1357,6 +1423,7 @@ const DECK_KEY = 'dm_deck';
 const DECK_MAX = 40;
 const CARD_MAX = 4;
 let deck = [];
+let savedDeckUnavailable = false;
 
 function loadDeck() {
   try {
@@ -1364,13 +1431,18 @@ function loadDeck() {
     if (raw === null) return;
     const parsed = JSON.parse(raw);
     const restored = Array.isArray(parsed) && !parsed.length ? [] : validateSharedDeck(parsed);
-    if (!restored) throw new Error('Invalid stored deck');
+    if (!restored) {
+      savedDeckUnavailable = !catalog2009Ready && Array.isArray(parsed)
+        && parsed.some(e => e?.id && !cardById(e.id));
+      throw new Error('Invalid stored deck');
+    }
     deck = restored;
   } catch { showToast('保存デッキを読み込めませんでした。保存内容は変更していません'); }
 }
 
 function saveDeck(entries = deck) {
   localStorage.setItem(DECK_KEY, JSON.stringify(entries));
+  savedDeckUnavailable = false;
 }
 
 function deckTotalCount() {
@@ -1378,8 +1450,16 @@ function deckTotalCount() {
 }
 
 function addToDeck(id) {
+  if (savedDeckUnavailable) {
+    showToast('保存デッキを編集するには、カードデータを再読み込みしてください');
+    return;
+  }
   const card = CARDS.find(c => c.id === id);
   if (!card) return;
+  if (cardIds2009.has(id) && !document.getElementById('allow2009').checked) {
+    showToast('対象外カードです。デッキ画面で「2009年追加カードを使う（非公式）」を選んでください');
+    return;
+  }
   const previousTotal = deckTotalCount();
   if (previousTotal >= DECK_MAX) { showToast('デッキは40枚までです'); return; }
   const entry = deck.find(e => e.id === id);
@@ -1412,6 +1492,7 @@ function removeFromDeck(id) {
 }
 
 function clearDeck() {
+  if (savedDeckUnavailable && !confirm('読み込めなかった保存デッキを消去しますか？')) return;
   deck = [];
   saveDeck();
   renderDeckBadge();
@@ -1537,12 +1618,15 @@ function renderDeckPanel() {
   `).join('');
 
   const legalityEl = document.getElementById('deckLegality');
+  const scopeNotice = deck.some(e => cardIds2009.has(e.id))
+    ? `<p class="text-sm font-semibold mb-2 text-amber-800 bg-amber-50 rounded p-2">${LABEL_2009}のカードが含まれています。</p>`
+    : '';
   if (legalityEl) {
     if (REG && typeof checkDeckLegality === 'function') {
-      const { violations } = checkDeckLegality(deck, REG);
-      legalityEl.innerHTML = deckStatusHTML(total, violations);
+      const { violations } = checkDeckLegality(deck, REG, cardIds2009);
+      legalityEl.innerHTML = scopeNotice + deckStatusHTML(total, violations);
     } else {
-      legalityEl.innerHTML = deckStatusHTML(total, []);
+      legalityEl.innerHTML = scopeNotice + deckStatusHTML(total, []);
     }
   }
 
@@ -1605,7 +1689,7 @@ function renderDeckPanel() {
     imageWrap.append(image, fallback);
     const name = document.createElement('button');
     name.type = 'button';
-    name.className = 'flex-1 truncate text-left cursor-pointer hover:text-indigo-600 leading-tight';
+    name.className = 'max-w-full truncate text-left cursor-pointer hover:text-indigo-600 leading-tight';
     name.textContent = e.name;
     name.addEventListener('click', () => selectCard(e.id, true));
     const count = document.createElement('span');
@@ -1617,7 +1701,11 @@ function renderDeckPanel() {
     remove.textContent = '−';
     remove.setAttribute('aria-label', `${e.name} を1枚減らす`);
     remove.addEventListener('click', () => removeFromDeck(e.id));
-    row.append(imageWrap, name, count, remove);
+    const label = document.createElement('div');
+    label.className = 'flex-1 min-w-0';
+    label.append(name);
+    label.insertAdjacentHTML('beforeend', scope2009Badge(cardById(e.id)));
+    row.append(imageWrap, label, count, remove);
     return row;
   }));
 }
@@ -1703,7 +1791,8 @@ function deckSummaryText(deckEntries, deckName = '') {
   const counts = civCounts();
   const civSummary = Object.entries(counts).filter(([_, n]) => n > 0).map(([civ]) => civ).join('');
   const { avg } = manaCurveData();
-  const metaInfo = civSummary ? `（${total}枚 / ${civSummary} / 平均${avg}マナ）` : `（${total}枚）`;
+  const scope = deckEntries.some(e => cardIds2009.has(e.id)) ? ` / ${LABEL_2009}` : '';
+  const metaInfo = civSummary ? `（${total}枚 / ${civSummary} / 平均${avg}マナ${scope}）` : `（${total}枚${scope}）`;
 
   if (deckName && !deckName.includes('無題')) {
     return `${deckName} ${metaInfo}`;
@@ -1715,7 +1804,7 @@ function deckSummaryText(deckEntries, deckName = '') {
 }
 
 // カードID（dm06-008 / dm06-s08）を短縮トークン（6-8 / 6-s8）へ変換する。
-// 弾番号・通常番号のゼロ埋めを除去し、s番号は s を保持して桁ゼロ埋めを除去する。
+// DM以外のカードIDはそのまま使用する。
 function encodeCardId(id) {
   const m = /^dm(\d+)-(s?)(\d+)$/.exec(id);
   if (!m) return /^[a-z0-9]+-[a-z0-9]+$/.test(id) ? id : null;
@@ -1727,6 +1816,9 @@ function encodeCardId(id) {
 // 短縮トークン（6-8 / 6-s8）をカードID（dm06-008 / dm06-s08）へ復元する。
 // 弾は2桁、通常番号は3桁、s番号は2桁でゼロ埋めする。
 function decodeCardToken(token) {
+  // #127 の初回共有URLで使ったチルダ付きIDも読み取る。
+  const fullId = /^~([a-z0-9+_-]+)~$/.exec(token);
+  if (fullId) return fullId[1];
   // DMC・プロモなどはカタログIDをそのまま保持する。存在確認は復元時に行う。
   if (/^[a-z][a-z0-9]*-[a-z0-9]+$/.test(token)) return token;
   const m = /^(\d+)-(s?)(\d+)$/.exec(token);
@@ -1762,7 +1854,7 @@ function decodeDeck(str) {
     if (!id) return null;
     entries.push({ id, count: m[2] ? Number(m[2]) : 1 });
   }
-  return validateSharedDeck(entries);
+  return entries;
 }
 
 // 新旧共有形式の共通検証。同一IDは合算し、上限違反は全体を拒否する。
@@ -1857,10 +1949,20 @@ function restoreDeckFromURL(params = new URLSearchParams(location.search)) {
       const parsed = JSON.parse(decodeURIComponent(escape(atob(params.get('deck')))));
       decoded = Array.isArray(parsed) ? parsed : null;
     }
+    if (!catalog2009Ready && Array.isArray(decoded) && decoded.some(e => e?.id && !cardById(e.id))) {
+      showToast('2009年追加カードのデータを読み込めないため、共有デッキを復元できません');
+      return;
+    }
     const restored = validateSharedDeck(decoded);
     if (!restored) { showToast('共有デッキが不正です。カードと枚数を確認してください'); return; }
-    if (deck.length && !confirm('共有されたデッキを読み込みます。現在のデッキは上書きされます。よろしいですか？')) return;
+    const has2009 = restored.some(e => cardIds2009.has(e.id));
+    const replacing = deck.length > 0 || savedDeckUnavailable;
+    if (has2009) {
+      const overwrite = replacing ? '\n現在のデッキは上書きされます。' : '';
+      if (!confirm(`${LABEL_2009}のカードが含まれています。対戦相手やイベント主催者の許可が必要です。${overwrite}\n「2009年追加カードを使う（非公式）」を有効にして読み込みますか？`)) return;
+    } else if (replacing && !confirm('共有されたデッキを読み込みます。現在のデッキは上書きされます。よろしいですか？')) return;
     saveDeck(restored);
+    if (has2009) document.getElementById('allow2009').checked = true;
     deck = restored;
     renderDeckBadge();
     updateDeckTitle(deck);
@@ -1917,15 +2019,18 @@ async function restoreRecipeFromURL(recipeId, reload = false) {
       if (!entry || typeof entry !== 'object') return null;
       // 古い名前だけのデータを解決し、明示された未知IDはそのまま検証に渡す。
       const id = entry.id == null && typeof entry.name === 'string'
-        ? CARDS.find(card => card.name === entry.name)?.id : entry.id;
+        ? classicCards.find(card => card.name === entry.name)?.id : entry.id;
       return { id, count: entry.count };
     }) : null;
     const restored = validateSharedDeck(candidate);
-    if (!restored) {
+    if (!restored || restored.some(e => cardIds2009.has(e.id))) {
       setSharedRecipeNotice('レシピが不正です。カードと枚数を確認してください。');
       return;
     }
-    if (deck.length && !confirm('レシピを読み込みます。現在のデッキは上書きされます。よろしいですか？')) {
+    const overwrite = savedDeckUnavailable
+      ? '現在のデッキにはカード情報を確認できないカードが含まれています。レシピで上書きしますか？'
+      : 'レシピを読み込みます。現在のデッキは上書きされます。よろしいですか？';
+    if ((deck.length || savedDeckUnavailable) && !confirm(overwrite)) {
       setSharedRecipeNotice('共有レシピの読み込みをキャンセルしました。');
       return;
     }
@@ -1974,8 +2079,8 @@ function loadRecipe(recipeId) {
   try {
     // URL経由と同じ検証を行い、欠落カードや不正な枚数を黙って補正しない。
     const restored = validateSharedDeck(recipe.cards);
-    if (!restored) { showToast('レシピが不正です。カードと枚数を確認してください'); return; }
-    if (deck.length && !confirm('このレシピをコピーして編集します。現在のデッキは上書きされます。よろしいですか？')) return;
+    if (!restored || restored.some(e => cardIds2009.has(e.id))) { showToast('レシピが不正です。カードと枚数を確認してください'); return; }
+    if ((deck.length || savedDeckUnavailable) && !confirm('このレシピをコピーして編集します。現在のデッキは上書きされます。よろしいですか？')) return;
     saveDeck(restored);
     deck = restored;
     restoredRecipeId = String(recipeId);
@@ -2247,7 +2352,8 @@ async function exportDeckImage() {
   // サマリーバッジ
   ctx.font = '16px sans-serif';
   ctx.fillStyle = '#94a3b8';
-  ctx.fillText(`合計: ${total}枚  |  平均マナ: ${avg}  |  フォーマット: クラシック08 (DM-01〜DM-30)`, 45, 92);
+  const format = deck.some(e => cardIds2009.has(e.id)) ? LABEL_2009 : 'クラシック08 (DM-01〜DM-30)';
+  ctx.fillText(`合計: ${total}枚  |  平均マナ: ${avg}  |  フォーマット: ${format}`, 45, 92);
 
   // 文明カラーバー（ヘッダー右側）
   const totalCount = Math.max(total, 1);

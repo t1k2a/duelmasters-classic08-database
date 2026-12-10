@@ -14,7 +14,7 @@ function harness(consent = 'granted', count = 1, openResult: unknown = null) {
   const opened: unknown[][] = [];
   const loads: unknown[] = [];
   const context = vm.createContext({
-    CARDS: cards, DECK_MAX: 40, CARD_MAX: 4, URLSearchParams, location: { hostname: 'analytics.test', search: '' },
+    CARDS: cards, DECK_MAX: 40, CARD_MAX: 4, savedDeckUnavailable: false, cardIds2009: new Set(), URLSearchParams, location: { hostname: 'analytics.test', search: '' },
     sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     deck: count ? [{ ...cards[0], count }] : [],
     SHARE_HASHTAGS_PARAM: 'test',

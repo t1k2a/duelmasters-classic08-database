@@ -6,7 +6,7 @@ import test from 'node:test';
 const html = fs.readFileSync(new URL('../../public/index.html', import.meta.url), 'utf8');
 const code = html.slice(html.indexOf('function toggleMobileCiv('), html.indexOf("['textSearch','mobileCardType'"));
 const analytics = fs.readFileSync(new URL('../../public/js/analytics.js', import.meta.url), 'utf8');
-const fields = ['textSearch', 'mobileCardType', 'mobileCostMax', 'mobileRaceFilter', 'mobileSetFilter', 'powerFilter', 'rarityFilter', 'abilityFilter', 'classic05Filter', 'sortKey', 'sortDir'];
+const fields = ['textSearch', 'mobileCardType', 'mobileCostMax', 'mobileRaceFilter', 'mobileSetFilter', 'powerFilter', 'rarityFilter', 'abilityFilter', 'classic05Filter', 'include2009', 'sortKey', 'sortDir'];
 const utms = { utm_source: 'x', utm_medium: 'social', utm_campaign: 'classic08', utm_content: 'post-001', utm_term: '青銅 & 槍', utm_id: 'series-1' };
 
 function harness(query: string, consent?: string) {
@@ -24,6 +24,7 @@ function harness(query: string, consent?: string) {
       body: { appendChild: (el: any) => elements.set(el.id, el) },
       head: { appendChild: () => loads.push(context.location.href) },
     },
+    catalog2009Ready: true, refreshCatalogFilters() {},
     mobileCivFilter: new Set(['光', '水', '闇', '火', '自然']), INITIAL_SORT: { key: 'cost' },
     debounceTimer: null, urlTimer: null, renderList() {}, selectCard() {},
     setTimeout: (fn: () => void) => { const id = timers.size + 1; timers.set(id, fn); return id; },

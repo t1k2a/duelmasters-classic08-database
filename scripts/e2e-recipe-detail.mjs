@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { chromium, devices } from 'playwright';
 
-const root = fileURLToPath(new URL('../public', import.meta.url));
+const root = resolve(fileURLToPath(new URL('../public', import.meta.url)));
 const prefix = '/duelmasters-classic08-database/';
 const id = 'rcp-1756';
 const source = JSON.parse(await readFile(resolve(root, 'data/recipes.json'), 'utf8'));
@@ -30,7 +30,7 @@ const server = createServer(async (request, response) => {
       return;
     }
     if (relative === 'sw.js') {
-      const content = useOldWorker ? worker.replace('v12-static-tailwind', 'v11-recipe-detail') : worker;
+      const content = useOldWorker ? worker.replace('v13-cards-2009', 'v12-static-tailwind') : worker;
       response.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' }).end(content);
       return;
     }
@@ -255,9 +255,9 @@ try {
   await controlledPage.goto(base + 'recipe/');
   await controlledPage.evaluate(async () => { await navigator.serviceWorker.register('../sw.js'); });
   await controlledPage.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-  assert((await controlledPage.evaluate(() => caches.keys())).includes('dmc08-v11-recipe-detail'));
+  assert((await controlledPage.evaluate(() => caches.keys())).includes('dmc08-v12-static-tailwind'));
   await controlledPage.evaluate(async url => {
-    const stale = await caches.open('dmc08-v11-recipe-detail');
+    const stale = await caches.open('dmc08-v12-static-tailwind');
     await stale.put(url, new Response('old cached recipe', { headers: { 'Content-Type': 'text/html' } }));
   }, legacy + '/');
   await controlledPage.goto(legacy + '/');
@@ -267,7 +267,7 @@ try {
     window.workerUpdated = false;
     const checkCaches = setInterval(async () => {
       const names = await caches.keys();
-      if (names.includes('dmc08-v12-static-tailwind') && !names.includes('dmc08-v11-recipe-detail') &&
+      if (names.includes('dmc08-v13-cards-2009') && !names.includes('dmc08-v12-static-tailwind') &&
           navigator.serviceWorker.controller?.state === 'activated') {
         window.workerUpdated = true;
         clearInterval(checkCaches);
