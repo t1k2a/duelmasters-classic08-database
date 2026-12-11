@@ -30,7 +30,7 @@ const server = createServer(async (request, response) => {
       return;
     }
     if (relative === 'sw.js') {
-      const content = useOldWorker ? worker.replace('v13-cards-2009', 'v12-static-tailwind') : worker;
+      const content = useOldWorker ? worker.replace('v14-announcements', 'v12-static-tailwind') : worker;
       response.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' }).end(content);
       return;
     }
@@ -267,7 +267,7 @@ try {
     window.workerUpdated = false;
     const checkCaches = setInterval(async () => {
       const names = await caches.keys();
-      if (names.includes('dmc08-v13-cards-2009') && !names.includes('dmc08-v12-static-tailwind') &&
+      if (names.includes('dmc08-v14-announcements') && !names.includes('dmc08-v12-static-tailwind') &&
           navigator.serviceWorker.controller?.state === 'activated') {
         window.workerUpdated = true;
         clearInterval(checkCaches);

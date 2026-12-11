@@ -2,10 +2,60 @@
 body.catalog-page { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
 .dark body.catalog-page { color: #e2e8f0; }
 .catalog-page .catalog-header { flex-shrink: 0; }
-.catalog-page .catalog-header-inner { width: 100%; max-width: 430px; padding: 12px 16px; }
+.catalog-page .catalog-header-inner { position: relative; width: 100%; max-width: 430px; padding: 12px 16px; }
 .catalog-page .catalog-brand { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .catalog-page .catalog-brand-title { font-size: 16px; font-weight: 700; }
 .catalog-page .catalog-nav { display: flex; gap: 16px; margin-top: 8px; overflow-x: auto; white-space: nowrap; padding-bottom: 2px; font-size: 12px; }
+.catalog-announcements summary {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid #c7d2fe;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.catalog-announcements summary::-webkit-details-marker { display: none; }
+.catalog-announcements summary::after {
+  width: 5px;
+  height: 5px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: translateY(-1px) rotate(45deg);
+  content: '';
+}
+.catalog-announcements[open] summary::after { transform: translateY(1px) rotate(225deg); }
+.catalog-announcements summary:hover, .catalog-announcements[open] summary { background: rgb(255 255 255 / 15%); }
+.catalog-announcements summary:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.catalog-announcements-list {
+  position: absolute;
+  z-index: 25;
+  top: 100%;
+  inset-inline: 16px;
+  max-height: min(55vh, 24rem);
+  max-height: min(55dvh, 24rem);
+  overflow-y: auto;
+  padding: 0 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  color: #334155;
+  box-shadow: 0 8px 20px rgb(15 23 42 / 18%);
+  overflow-wrap: anywhere;
+}
+.catalog-announcements-list li { padding: 12px 0; }
+.catalog-announcements-list li + li { border-top: 1px solid #e2e8f0; }
+.catalog-announcements-list time { display: block; color: #475569; font-size: 12px; }
+.catalog-announcements-list a { color: #3730a3; font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.catalog-announcements-list p { margin-top: 4px; font-size: 13px; line-height: 1.6; }
+.dark .catalog-announcements-list { background: #0f172a; border-color: #475569; color: #e2e8f0; }
+.dark .catalog-announcements-list li + li { border-color: #475569; }
+.dark .catalog-announcements-list time { color: #cbd5e1; }
+.dark .catalog-announcements-list a { color: #c7d2fe; }
 .catalog-page .catalog-layout { display: flex; justify-content: center; width: 100%; flex: 1; min-height: 0; }
 .catalog-page .catalog-shell { width: 100%; max-width: 430px; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
 .catalog-page .catalog-search { flex-shrink: 0; }

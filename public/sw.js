@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v13-cards-2009';
+const CACHE_VERSION = 'v14-announcements';
 const CACHE_PREFIX = 'dmc08-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 
