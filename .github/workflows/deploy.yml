@@ -53,6 +53,9 @@ jobs:
       - name: Build recipe detail data
         run: npm run build:recipe-details
 
+      - name: Build card co-adoption data
+        run: npm run build:card-co-adoption
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
