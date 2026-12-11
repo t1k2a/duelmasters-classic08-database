@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsx scripts/build-analytics-config.ts && tsx scripts/build-json.ts && tsx scripts/annotate-recipe-pool.ts && tsx scripts/build-meta-decks.ts && tsx scripts/build-restrictions.ts && tsx scripts/build-deck-legality-js.ts && tsx scripts/copy-vendor-assets.ts && tsx scripts/build-growth-pages.ts && npm run build:css && tsx scripts/build-card-pages.ts && npm run build:recipe-details",
+    "build": "tsx scripts/build-analytics-config.ts && tsx scripts/build-json.ts && tsx scripts/annotate-recipe-pool.ts && npm run build:card-co-adoption && tsx scripts/build-meta-decks.ts && tsx scripts/build-restrictions.ts && tsx scripts/build-deck-legality-js.ts && tsx scripts/copy-vendor-assets.ts && tsx scripts/build-growth-pages.ts && npm run build:css && tsx scripts/build-card-pages.ts && npm run build:recipe-details",
     "build:recipe-details": "tsx scripts/build-recipe-details.ts",
     "build:analytics-config": "tsx scripts/build-analytics-config.ts",
     "build:css": "tailwindcss -i scripts/tailwind-input.css -o public/css/tailwind.css --minify",
@@ -13,6 +13,7 @@
     "build:vendor": "tsx scripts/copy-vendor-assets.ts",
     "build:recipe-pool": "tsx scripts/annotate-recipe-pool.ts",
     "build:meta-decks": "tsx scripts/build-meta-decks.ts",
+    "build:card-co-adoption": "python3 -B scripts/python/build_card_co_adoption.py",
     "serve": "npx serve public",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
