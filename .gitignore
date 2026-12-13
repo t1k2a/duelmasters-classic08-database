@@ -11,6 +11,9 @@ public/js/analytics-config.js
 # 共通レシピ詳細用の配信データ（ビルド時に生成）
 /public/recipe/details/
 
+# カード一覧用の縮小画像と生成結果
+/public/images/card-thumbnails/
+
 # marketing の運用ドキュメント（非公開）
 docs/marketing/*.md
 docs/marketing/*.ics

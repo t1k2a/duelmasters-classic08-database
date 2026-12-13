@@ -30,7 +30,7 @@ const server = createServer(async (request, response) => {
       return;
     }
     if (relative === 'sw.js') {
-      const content = useOldWorker ? worker.replace('v15-card-co-adoption', 'v14-announcements') : worker;
+      const content = useOldWorker ? worker.replace('v16-card-thumbnails', 'v14-announcements') : worker;
       response.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' }).end(content);
       return;
     }
@@ -269,7 +269,7 @@ try {
     window.workerUpdated = false;
     const checkCaches = setInterval(async () => {
       const names = await caches.keys();
-      if (names.includes('dmc08-v15-card-co-adoption') && !names.includes('dmc08-v14-announcements') &&
+      if (names.includes('dmc08-v16-card-thumbnails') && !names.includes('dmc08-v14-announcements') &&
           navigator.serviceWorker.controller?.state === 'activated') {
         window.workerUpdated = true;
         clearInterval(checkCaches);

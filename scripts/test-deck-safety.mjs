@@ -125,7 +125,7 @@ test('activate removes only obsolete caches with this app prefix', async () => {
   let done;
   listeners.activate({ waitUntil: promise => { done = promise; } });
   await done;
-  assert.deepEqual(deleted, ['dmc08-v1', 'dmc08-v2', 'dmc08-v3', 'dmc08-v4', 'dmc08-v4-deck-progress', 'dmc08-v5-recipe-focus', 'dmc08-v6-shared-shop-links', 'dmc08-v7-deck-onboarding', 'dmc08-v7-panel-views', 'dmc08-v8-deck-onboarding-panel-views', 'dmc08-v9-analytics-storage-guard', 'dmc08-v10-lazy-recipes', 'dmc08-v11-recipe-detail', 'dmc08-v12-static-tailwind', 'dmc08-v13-cards-2009', 'dmc08-v14-announcements']);
+  assert.deepEqual(deleted, ['dmc08-v1', 'dmc08-v2', 'dmc08-v3', 'dmc08-v4', 'dmc08-v4-deck-progress', 'dmc08-v5-recipe-focus', 'dmc08-v6-shared-shop-links', 'dmc08-v7-deck-onboarding', 'dmc08-v7-panel-views', 'dmc08-v8-deck-onboarding-panel-views', 'dmc08-v9-analytics-storage-guard', 'dmc08-v10-lazy-recipes', 'dmc08-v11-recipe-detail', 'dmc08-v12-static-tailwind', 'dmc08-v13-cards-2009', 'dmc08-v14-announcements', 'dmc08-v15-card-co-adoption']);
   assert.equal(claimed, true);
 });
 
@@ -156,7 +156,7 @@ test('recipe retry replaces Cache Storage using the refreshed response', async (
   listeners.fetch({ request, respondWith: promise => { response = promise; }, waitUntil: promise => { cached = promise; } });
   assert.equal(await response, fresh);
   await cached;
-  assert.deepEqual(writes, [['dmc08-v15-card-co-adoption', request, { redirected: false }]]);
+  assert.deepEqual(writes, [['dmc08-v16-card-thumbnails', request, { redirected: false }]]);
 });
 
 test('new service worker precache reloads the shell from the network', async () => {
