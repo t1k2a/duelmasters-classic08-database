@@ -100,3 +100,35 @@ test('card co-adoption events require consent and accept only card IDs', () => {
   assert.equal(h.calls[1][2].candidate_card_id, 'dm14-034');
   assert.ok(!JSON.stringify(h.calls).includes('SECRET'));
 });
+
+test('co-adoption view checks all entries in an observer delivery and counts once', () => {
+  const calls = [];
+  const section = { isConnected: true };
+  let deliver;
+  const context = vm.createContext({
+    exposure: { section, cardId: 'dm06-s08', viewed: false },
+    window: {
+      addEventListener() {},
+      trackGrowthEvent(name, params) {
+        calls.push([name, params.card_id]);
+        return true;
+      },
+    },
+    document: { hidden: false, addEventListener() {} },
+    IntersectionObserver: class {
+      constructor(callback) { deliver = callback; }
+      unobserve() {}
+    },
+  });
+  vm.runInContext(fs.readFileSync('public/js/card-co-adoption.js', 'utf8'), context);
+  vm.runInContext('observedCoAdoption = exposure', context);
+
+  deliver([
+    { target: {}, isIntersecting: true },
+    { target: section, isIntersecting: false },
+    { target: section, isIntersecting: true },
+  ]);
+  deliver([{ target: section, isIntersecting: true }]);
+
+  assert.deepEqual(calls, [['card_co_adoption_view', 'dm06-s08']]);
+});

@@ -2,9 +2,11 @@ let cardCoAdoptionRequest;
 let observedCoAdoption;
 
 const coAdoptionObserver = typeof IntersectionObserver === 'function'
-    ? new IntersectionObserver(([entry]) => {
-        if (entry.isIntersecting && !document.hidden && observedCoAdoption?.section === entry.target) {
-            reportCoAdoptionView(observedCoAdoption);
+    ? new IntersectionObserver(entries => {
+        const exposure = observedCoAdoption;
+        if (exposure && !document.hidden &&
+            entries.some(entry => entry.target === exposure.section && entry.isIntersecting)) {
+            reportCoAdoptionView(exposure);
         }
     })
     : null;
