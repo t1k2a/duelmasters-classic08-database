@@ -546,17 +546,33 @@ function populateRaceSelect(cards) {
   replaceFilterOptions('mobileRaceFilter', opts);
 }
 
-function fetchCatalogJSON(path) {
-  return fetch(path).then(response => {
+function fetchCatalogJSON(path, options) {
+  return fetch(path, options).then(response => {
     if (!response.ok) throw new Error(path);
     return response.json();
   });
 }
 
+async function fetchThumbnailIndex() {
+  const controller = new AbortController();
+  // 一覧データの応答が遅い場合も、公式画像で検索画面を開けるようにする。
+  const timeout = setTimeout(() => controller.abort(), 800);
+  try {
+    return await fetchCatalogJSON('images/card-thumbnails/index.json', { signal: controller.signal });
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+let thumbnailCardIds = new Set();
 const cardsReady = Promise.all([
   fetchCatalogJSON('cards.json'),
   fetchCatalogJSON('data/cards-2009.json').catch(() => null),
-]).then(([classic, extra]) => {
+  fetchThumbnailIndex(),
+]).then(([classic, extra, thumbnails]) => {
+  thumbnailCardIds = new Set(Array.isArray(thumbnails) ? thumbnails : []);
   classicCards = classic;
   const additional = Array.isArray(extra?.cards) && extra.reprints ? extra.cards : [];
   catalog2009Ready = Array.isArray(extra?.cards) && !!extra.reprints;
@@ -784,9 +800,24 @@ function scope2009Badge(c) {
     : '';
 }
 
+function handleCardRowImageError(image) {
+  const original = image.dataset.originalSrc;
+  if (original) {
+    delete image.dataset.originalSrc;
+    image.src = original;
+    return;
+  }
+  image.parentNode.querySelector('.card-img-placeholder').style.display = 'flex';
+  image.style.display = 'none';
+}
+
 function cardRowHTML(c) {
   const p = c.printings[0] || {};
   const term = currentSearchTerm();
+  const cardPath = encodeURIComponent(c.id);
+  const originalImage = `https://dm.takaratomy.co.jp/wp-content/card/cardimage/${cardPath}.jpg`;
+  const hasThumbnail = thumbnailCardIds.has(c.id);
+  const imagePath = hasThumbnail ? `./images/card-thumbnails/${cardPath}.webp` : originalImage;
   return `
     <div class="card-row px-3 py-2 cursor-pointer ${selectedCard === c.id ? 'selected' : ''}"
          role="button" tabindex="0" aria-label="${escapeHtml(c.name)}の詳細を見る"
@@ -794,10 +825,10 @@ function cardRowHTML(c) {
          onclick="selectCard('${c.id}')">
       <div class="flex items-center gap-3">
         <img
-          src="https://dm.takaratomy.co.jp/wp-content/card/cardimage/${c.id}.jpg"
+          src="${imagePath}" ${hasThumbnail ? `data-original-src="${originalImage}"` : ''}
           alt=""
-          loading="lazy"
-          onerror="this.parentNode.querySelector('.card-img-placeholder').style.display='flex';this.style.display='none'"
+          loading="lazy" decoding="async"
+          onerror="handleCardRowImageError(this)"
           class="w-[52px] h-[72px] object-cover rounded shrink-0 bg-gray-100">
         <div class="card-img-placeholder w-[52px] h-[72px] rounded shrink-0 bg-gray-100 hidden items-center justify-center text-gray-300 text-xl">🎴</div>
         <div class="flex-1 flex items-start justify-between gap-2 min-w-0">

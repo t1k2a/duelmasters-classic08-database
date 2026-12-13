@@ -90,7 +90,9 @@ async function renderCardCoAdoption(cardId) {
             image.alt = card.name;
             image.width = 52;
             image.height = 72;
-            image.loading = 'lazy';
+            // 候補は最大3枚。詳細を開いたら、スクロールに先行して取得する。
+            image.loading = 'eager';
+            image.decoding = 'async';
             image.className = 'h-[72px] w-[52px] shrink-0 rounded bg-gray-100 shadow-sm ring-1 ring-gray-200 transition-transform group-hover:scale-105 motion-reduce:transform-none motion-reduce:transition-none dark:bg-slate-800 dark:ring-slate-600';
             image.style.objectFit = 'contain';
             image.addEventListener('error', () => {
