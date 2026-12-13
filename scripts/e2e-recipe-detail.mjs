@@ -30,7 +30,7 @@ const server = createServer(async (request, response) => {
       return;
     }
     if (relative === 'sw.js') {
-      const content = useOldWorker ? worker.replace('v14-announcements', 'v12-static-tailwind') : worker;
+      const content = useOldWorker ? worker.replace('v15-card-co-adoption', 'v14-announcements') : worker;
       response.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' }).end(content);
       return;
     }
@@ -255,11 +255,13 @@ try {
   await controlledPage.goto(base + 'recipe/');
   await controlledPage.evaluate(async () => { await navigator.serviceWorker.register('../sw.js'); });
   await controlledPage.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-  assert((await controlledPage.evaluate(() => caches.keys())).includes('dmc08-v12-static-tailwind'));
-  await controlledPage.evaluate(async url => {
-    const stale = await caches.open('dmc08-v12-static-tailwind');
-    await stale.put(url, new Response('old cached recipe', { headers: { 'Content-Type': 'text/html' } }));
-  }, legacy + '/');
+  const cachedCards = [{ id: 'dm06-s08', name: '保存済みのボルメテウス' }];
+  assert((await controlledPage.evaluate(() => caches.keys())).includes('dmc08-v14-announcements'));
+  await controlledPage.evaluate(async ({ recipeUrl, catalogUrl, cards }) => {
+    const stale = await caches.open('dmc08-v14-announcements');
+    await stale.put(recipeUrl, new Response('old cached recipe', { headers: { 'Content-Type': 'text/html' } }));
+    await stale.put(catalogUrl, new Response(JSON.stringify(cards), { headers: { 'Content-Type': 'application/json' } }));
+  }, { recipeUrl: legacy + '/', catalogUrl: base + 'cards.json', cards: cachedCards });
   await controlledPage.goto(legacy + '/');
   await verifyDetail(controlledPage, { checkImages: false });
   useOldWorker = false;
@@ -267,7 +269,7 @@ try {
     window.workerUpdated = false;
     const checkCaches = setInterval(async () => {
       const names = await caches.keys();
-      if (names.includes('dmc08-v14-announcements') && !names.includes('dmc08-v12-static-tailwind') &&
+      if (names.includes('dmc08-v15-card-co-adoption') && !names.includes('dmc08-v14-announcements') &&
           navigator.serviceWorker.controller?.state === 'activated') {
         window.workerUpdated = true;
         clearInterval(checkCaches);
@@ -276,6 +278,12 @@ try {
     navigator.serviceWorker.getRegistration().then(registration => registration.update()).catch(console.error);
   });
   await controlledPage.waitForFunction(() => window.workerUpdated);
+  await controlled.setOffline(true);
+  assert.deepEqual(await controlledPage.evaluate(async url => {
+    const response = await fetch(url, { cache: 'no-store' });
+    return response.json();
+  }, base + 'cards.json'), cachedCards);
+  await controlled.setOffline(false);
   await controlledPage.goto(legacy + '/?' + utm);
   await verifyDetail(controlledPage, { checkImages: false });
   assert.equal(new URL(controlledPage.url()).searchParams.get('utm_source'), 'issue120');

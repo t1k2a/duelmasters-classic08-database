@@ -1,9 +1,10 @@
-const CACHE_VERSION = 'v14-announcements';
+const CACHE_VERSION = 'v15-card-co-adoption';
 const CACHE_PREFIX = 'dmc08-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 
 // SW のスコープ（GitHub Pages サブパス /duelmasters-classic08-database/）を基準に解決する
 const SCOPE = new URL(self.registration.scope);
+const CARD_CATALOG_URL = new URL('./cards.json', SCOPE).toString();
 
 // 必須 app shell（1件でも失敗したら install を中断する）
 const PRECACHE_REQUIRED = [
@@ -33,10 +34,9 @@ const RECIPE_URLS = [
 
 // stale-while-revalidate 対象（スコープ基準の絶対 URL）
 const SWR_URLS = [
-  './cards.json',
   './data/cards-2009.json',
   './data/hall-of-fame.json',
-].map((p) => new URL(p, SCOPE).toString()).concat(RECIPE_URLS);
+].map((p) => new URL(p, SCOPE).toString()).concat(CARD_CATALOG_URL, RECIPE_URLS);
 
 // redirected なレスポンスはナビゲーション（redirect mode != "follow"）に返せないため、
 // キャッシュへ書く前にフラグを落とした素の Response に作り替える
@@ -63,6 +63,22 @@ function cachePut(cache, url) {
   return fetchForCache(url).then((clean) => cache.put(url, clean));
 }
 
+async function carryOverCardCatalog(cache) {
+  if (await cache.match(CARD_CATALOG_URL)) return;
+
+  // 旧キャッシュを削除する activate より先に、保存済みの一覧を引き継ぐ。
+  const previousCaches = (await caches.keys())
+    .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
+    .reverse();
+  for (const cacheName of previousCaches) {
+    const cached = await caches.match(CARD_CATALOG_URL, { cacheName });
+    if (cached?.ok) {
+      await cache.put(CARD_CATALOG_URL, cached);
+      return;
+    }
+  }
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
@@ -74,6 +90,7 @@ self.addEventListener('install', (event) => {
         .then(() =>
           Promise.allSettled(PRECACHE_OPTIONAL.map((url) => cachePut(cache, url)))
         )
+        .then(() => carryOverCardCatalog(cache))
     ).then(() => self.skipWaiting())
   );
 });
