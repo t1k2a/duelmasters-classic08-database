@@ -57,20 +57,38 @@ jobs:
         run: npm run build:card-co-adoption
 
       - name: Restore card thumbnails
-        uses: actions/cache@v4
+        id: thumbnail-cache
+        uses: actions/cache/restore@v4
         with:
           path: public/images/card-thumbnails
-          key: card-thumbnails-${{ hashFiles('scripts/python/build_card_thumbnails.py') }}-${{ hashFiles('public/cards.json', 'public/data/cards-2009.json') }}
-          restore-keys: card-thumbnails-${{ hashFiles('scripts/python/build_card_thumbnails.py') }}-
+          key: card-thumbnails-${{ hashFiles('scripts/python/build_card_thumbnails.py') }}-${{ hashFiles('public/cards.json', 'public/data/cards-2009.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            card-thumbnails-${{ hashFiles('scripts/python/build_card_thumbnails.py') }}-${{ hashFiles('public/cards.json', 'public/data/cards-2009.json') }}-
+            card-thumbnails-${{ hashFiles('scripts/python/build_card_thumbnails.py') }}-
 
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
       - name: Build card thumbnails
+        id: thumbnail-build
         run: |
+          mkdir -p public/images/card-thumbnails
+          before=$(find public/images/card-thumbnails -maxdepth 1 -type f -name '*.webp' | wc -l)
           python3 -m pip install --disable-pip-version-check 'Pillow==12.2.0'
           python3 -B scripts/python/build_card_thumbnails.py
+          after=$(find public/images/card-thumbnails -maxdepth 1 -type f -name '*.webp' | wc -l)
+          if [ "$after" -gt "$before" ]; then
+            echo 'generated=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      # キャッシュは既存キーを上書きできないため、補完できた実行だけ別キーで保存する。
+      - name: Save updated card thumbnails
+        if: steps.thumbnail-build.outputs.generated == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: public/images/card-thumbnails
+          key: ${{ steps.thumbnail-cache.outputs.cache-primary-key }}
 
       - uses: actions/upload-pages-artifact@v3
         with:
