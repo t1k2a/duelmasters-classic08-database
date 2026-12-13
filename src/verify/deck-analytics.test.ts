@@ -13,6 +13,7 @@ const cards = Array.from({ length: 11 }, (_, i) => ({ id: `dm01-${i + 1}`, name:
 function harness(consent = 'granted', count = 1, openResult: unknown = null) {
   const opened: unknown[][] = [];
   const loads: unknown[] = [];
+  const notifications: string[] = [];
   const context = vm.createContext({
     CARDS: cards, DECK_MAX: 40, CARD_MAX: 4, savedDeckUnavailable: false, cardIds2009: new Set(), URLSearchParams, location: { hostname: 'analytics.test', search: '' },
     sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
@@ -22,6 +23,8 @@ function harness(consent = 'granted', count = 1, openResult: unknown = null) {
     deckSummaryText: () => 'Test deck',
     showToast() {}, saveDeck() {}, renderDeckBadge() {}, renderDeckPanel() {},
     localStorage: { getItem: () => consent },
+    Event,
+    dispatchEvent: (event: Event) => { notifications.push(event.type); },
     document: {
       readyState: 'complete', currentScript: null,
       createElement: () => ({}), head: { appendChild: (el: unknown) => loads.push(el) },
@@ -37,8 +40,13 @@ function harness(consent = 'granted', count = 1, openResult: unknown = null) {
   const events = () => JSON.parse(JSON.stringify(
     (context.dataLayer || []).filter((a: any) => a[0] === 'event').map((a: any) => [a[1], a[2]])
   ));
-  return { context, opened, loads, events };
+  return { context, opened, loads, events, notifications };
 }
+
+test('initial consent notifies feature listeners when analytics starts', () => {
+  assert.deepEqual(harness('granted').notifications, ['analytics-consent-granted']);
+  assert.deepEqual(harness('denied').notifications, []);
+});
 
 test('X intent attempt is counted once even when noopener returns null', () => {
   for (const result of [null, {}]) {

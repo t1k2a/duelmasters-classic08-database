@@ -422,6 +422,7 @@
 
 <script src="js/shop-links.js"></script>
 <script src="js/deck-legality.js"></script>
+<script src="js/card-co-adoption.js"></script>
 <script src="js/recipe-static-pages.js" defer></script>
 <script>
 const RENDER_PAGE = 100;
@@ -1192,6 +1193,11 @@ function detailHTML(c) {
           公式サイトで見る →
         </a>
       </div>
+      ${c.pool === '2009' ? '' : `
+        <section id="card-co-adoption" aria-label="よく一緒に採用されるカード"
+          class="space-y-2 rounded-xl border border-gray-200 bg-white p-3 text-sm dark:border-slate-700 dark:bg-slate-900"
+          hidden></section>
+      `}
       ${relatedCardsHTML(c)}
     </div>
   `;
@@ -1209,6 +1215,7 @@ function selectCard(id, fromDeck = false) {
   window.ShopLinks?.apply(document.getElementById('detailBody'));
   document.getElementById('backToDeckBtn').classList.toggle('hidden', !fromDeck);
   document.getElementById('mobileDetail').classList.remove('hidden');
+  window.renderCardCoAdoption?.(c.id);
   if (window.trackGrowthEvent) {
     window.trackGrowthEvent('view_card_detail', { card_id: c.id });
   }

@@ -80,3 +80,23 @@ test('all manual events strip free text and override caller-supplied URL context
   assert.ok(!JSON.stringify(h.calls).includes('SECRET'));
   assert.equal(h.calls[0][2].page_location, 'https://t1k2a.github.io/duelmasters-classic08-database/');
 });
+
+test('card co-adoption events require consent and accept only card IDs', () => {
+  const h = harness(null);
+  const view = 'card_co_adoption_view';
+  const click = 'card_co_adoption_click';
+  const params = { card_id: 'dm06-s08', candidate_card_id: 'dm14-034', card_name: 'SECRET' };
+  assert.equal(h.window.trackGrowthEvent(view, params), undefined);
+  h.window.trackGrowthEvent(click, params);
+  assert.equal(h.calls.length, 0);
+  h.grant();
+  h.calls.length = 0;
+  assert.equal(h.window.trackGrowthEvent(view, params), true);
+  h.window.trackGrowthEvent(click, params);
+  h.window.trackGrowthEvent(click, { ...params, candidate_card_id: '../invalid' });
+  assert.deepEqual(h.calls.map(call => call[1]), [view, click]);
+  assert.equal(h.calls[0][2].card_id, 'dm06-s08');
+  assert.equal(h.calls[0][2].candidate_card_id, undefined);
+  assert.equal(h.calls[1][2].candidate_card_id, 'dm14-034');
+  assert.ok(!JSON.stringify(h.calls).includes('SECRET'));
+});

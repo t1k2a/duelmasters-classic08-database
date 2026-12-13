@@ -129,6 +129,8 @@ npm run build:card-co-adoption
 
 出力先は `public/data/card-co-adoption.json` です。カードIDごとに候補と採用件数が入り、通常ビルドとGitHub Pagesへのデプロイ時にも再生成されます。
 
+公開後の最初の4週間は、GA4 の `card_co_adoption_view`（欄の表示数）と `card_co_adoption_click`（候補カードのクリック数）を確認します。クリック数を表示数で割った率と、表示数・クリック数を併記します。
+
 ## データ収録規模
 
 - カード: **2,251種類**（2026-10-03の `public/cards.json` 件数。同名再録は統合。DM通常・SR枠の検証はDMC・プロモ・特別版の網羅性を保証しません）
