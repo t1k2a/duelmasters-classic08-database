@@ -7,7 +7,7 @@
  *
  * GA_MEASUREMENT_ID 未設定なら空値を書き出す（→ analytics.js が完全ノーオペ）。
  *
- * Usage: npm run build:analytics-config
+ * Usage: npm run build:analytics-config [-- --require-measurement-id]
  */
 
 import { writeFile, mkdir } from 'fs/promises'
@@ -27,14 +27,26 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 const OUT_DIR = join(__dirname, '../public/js')
 const OUT_FILE = join(OUT_DIR, 'analytics-config.js')
 
-const id = (process.env.GA_MEASUREMENT_ID ?? '').trim()
+const configuredId = (process.env.GA_MEASUREMENT_ID ?? '').trim()
 const PLACEHOLDER = 'G-XXXXXXXXXX'
+const required = process.argv.includes('--require-measurement-id')
+const disabled = (process.env.GA_ANALYTICS_DISABLED ?? '').trim()
 
-// GA4 IDの簡易バリデーション（事故検知目的。注入自体は続行する）。
-if (id && id !== PLACEHOLDER && !/^G-[A-Z0-9]+$/.test(id)) {
-  console.warn(
-    `[build-analytics-config] 警告: GA_MEASUREMENT_ID がGA4形式(/^G-[A-Z0-9]+$/)に一致しません: ${id}`
-  )
+if (required && disabled !== '' && disabled !== 'true' && disabled !== 'false') {
+  throw new Error('GA_ANALYTICS_DISABLED には true または false を指定してください。')
+}
+
+const id = disabled === 'true' ? '' : configuredId
+const problem = !id ? '設定されていません'
+  : id === PLACEHOLDER ? 'プレースホルダーのままです'
+  : !/^G-[A-Z0-9]+$/.test(id) ? 'GA4の測定ID形式（G- に続く英大文字と数字）に一致しません'
+  : null
+
+if (required && disabled !== 'true' && problem) {
+  throw new Error(`GA_MEASUREMENT_ID が${problem}。`)
+}
+if (id && problem && id !== PLACEHOLDER) {
+  console.warn(`[build-analytics-config] 警告 GA_MEASUREMENT_ID が${problem}。`)
 }
 
 // JSON.stringify で文字列化しつつ、<script> の途中終了を防ぐため < / を退避する（多層防御）。
@@ -48,7 +60,7 @@ await mkdir(OUT_DIR, { recursive: true })
 await writeFile(OUT_FILE, content)
 
 console.log(
-  id
-    ? `analytics-config.js: GA_MEASUREMENT_ID を注入しました (${id})`
+  disabled === 'true' ? 'analytics-config.js: GA_ANALYTICS_DISABLED により計測は無効'
+    : id ? 'analytics-config.js: GA_MEASUREMENT_ID を注入しました'
     : 'analytics-config.js: GA_MEASUREMENT_ID 未設定 → 空値（計測は無効）'
 )
