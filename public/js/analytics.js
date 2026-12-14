@@ -25,37 +25,91 @@
   const MEASUREMENT_ID = (typeof window !== 'undefined' && window.__GA_ID__) || ''
   const PLACEHOLDER = 'G-XXXXXXXXXX'
   const CONSENT_KEY = 'ga-consent' // 'granted' | 'denied'
+  const query = new URLSearchParams(window.location.search)
+  const reportedReasons = new Set()
+  function debugReason(reason) {
+    if (query.get('analytics_debug') !== '1' || reportedReasons.has(reason)) return
+    reportedReasons.add(reason)
+    console.warn('[Analytics]', reason)
+  }
 
   // 検証用の計測停止は、アプリ・カード・レシピの画面を移動しても同じタブ内で維持する。
   // ?analytics=on は停止指定だけを解除し、同意やローカルアクセスの除外条件は変えない。
   // 保存先やURLを読み書きできない場合は、安全のため計測を停止する。
   const TEST_TRAFFIC_KEY = 'ga-test-traffic'
   const TEST_TRAFFIC_PROBE_KEY = 'ga-test-traffic-probe'
-  function isTestTraffic() {
+  function testTrafficReason(mode) {
     try {
       const hostname = window.location.hostname.toLowerCase().replace(/\.$/, '')
-      const mode = new URLSearchParams(window.location.search).get('analytics')
       if (mode === 'off') sessionStorage.setItem(TEST_TRAFFIC_KEY, 'off')
       if (mode === 'on') sessionStorage.removeItem(TEST_TRAFFIC_KEY)
       if (hostname === 'localhost' || /\.localhost$/.test(hostname) ||
-        /^127\./.test(hostname) || hostname === '[::1]' || hostname === '::1' ||
-        sessionStorage.getItem(TEST_TRAFFIC_KEY) === 'off') return true
+        /^127\./.test(hostname) || hostname === '[::1]' || hostname === '::1') return 'local-host'
+      if (sessionStorage.getItem(TEST_TRAFFIC_KEY) === 'off') return 'analytics-off'
 
       // 停止指定を前のページで保存できなかった場合に備え、遷移先でも書き込みを確認する。
       sessionStorage.setItem(TEST_TRAFFIC_PROBE_KEY, '1')
       sessionStorage.removeItem(TEST_TRAFFIC_PROBE_KEY)
-      return false
+      return null
     } catch (e) {
-      return true
+      return 'session-storage-unavailable'
     }
   }
-  const testTraffic = isTestTraffic()
+  const testTraffic = testTrafficReason(query.get('analytics'))
+  let disabledReason = testTraffic || (!MEASUREMENT_ID || MEASUREMENT_ID === PLACEHOLDER ? 'measurement-id-missing' : null)
 
   function getConsent() {
-    try { return localStorage.getItem(CONSENT_KEY) } catch (e) { return null }
+    try {
+      const consent = localStorage.getItem(CONSENT_KEY)
+      return consent === 'granted' || consent === 'denied' ? consent : null
+    } catch {
+      return 'unavailable'
+    }
   }
+
   function setConsent(v) {
-    try { localStorage.setItem(CONSENT_KEY, v) } catch (e) {}
+    try {
+      if (v === null) localStorage.removeItem(CONSENT_KEY)
+      else localStorage.setItem(CONSENT_KEY, v)
+      return true
+    } catch {
+      debugReason('consent-storage-write-failed')
+      return false
+    }
+  }
+
+  function consentReason(consent) {
+    if (consent === 'unavailable') return 'consent-storage-unavailable'
+    return consent === 'denied' ? 'consent-denied' : 'consent-unset'
+  }
+
+  const settings = document.getElementById('ga-consent-settings')
+  if (settings) {
+    const state = document.getElementById('ga-consent-state')
+    const error = document.getElementById('ga-consent-settings-error')
+
+    function renderConsent() {
+      const consent = getConsent()
+      if (consent === 'unavailable') debugReason(consentReason(consent))
+      state.textContent = {
+        granted: '同意済み',
+        denied: '拒否済み',
+        unavailable: '確認できません',
+      }[consent] || '未設定'
+    }
+
+    settings.addEventListener('click', event => {
+      const choice = event.target.closest('button[data-consent]')?.dataset.consent
+      if (!choice) return
+      error.textContent = setConsent(choice === 'reset' ? null : choice)
+        ? '' : '同意設定を保存できませんでした。ブラウザの設定を確認してください。'
+      renderConsent()
+    })
+    window.addEventListener('storage', event => {
+      if (event.key === CONSENT_KEY || event.key === null) renderConsent()
+    })
+    renderConsent()
+    return
   }
 
   // クエリ・ハッシュ・動的タイトルは手動イベントと初期configに渡さない。
@@ -94,18 +148,19 @@
   // カスタムイベント送信用のグローバル関数
   window.trackEvent = function (eventName, params) {
     try {
-      if (testTraffic || getConsent() !== 'granted' || !MEASUREMENT_ID || MEASUREMENT_ID === PLACEHOLDER) return
-      if (typeof window.gtag === 'function') {
-        const clean = analyticsEventParams(eventName, params)
-        if (clean === null) return
-        const context = eventName === 'panel_view'
-          ? { page_location: 'https://t1k2a.github.io/duelmasters-classic08-database/', page_referrer: '', page_title: 'デュエマ クラシック08 データベース' }
-          : safePageContext()
-        window.gtag('event', eventName, { ...clean, ...context })
-        return true
-      }
-    } catch (e) {
-      console.warn('[Analytics] Failed to track event:', e)
+      if (disabledReason) return debugReason(disabledReason)
+      const consent = getConsent()
+      if (consent !== 'granted') return debugReason(consentReason(consent))
+      if (typeof window.gtag !== 'function') return debugReason('tag-unavailable')
+      const clean = analyticsEventParams(eventName, params)
+      if (clean === null) return debugReason('invalid-event')
+      const context = eventName === 'panel_view'
+        ? { page_location: 'https://t1k2a.github.io/duelmasters-classic08-database/', page_referrer: '', page_title: 'デュエマ クラシック08 データベース' }
+        : safePageContext()
+      window.gtag('event', eventName, { ...clean, ...context })
+      return true
+    } catch {
+      debugReason('event-send-failed')
     }
   }
 
@@ -168,50 +223,47 @@
 
   window.trackGrowthEvent = function (eventName, params) {
     const clean = growthEventParams(eventName, params)
-    if (clean === null) return
+    if (clean === null) return debugReason('invalid-event')
     return window.trackEvent(eventName, clean)
   }
 
   // 画面名は固定値のみ。URL・参照元・タイトルに自由入力が混ざるのを防ぐ。
   const PANEL_NAMES = new Set(['search', 'deck', 'recipe', 'card_detail'])
   window.trackPanelView = function (panelName) {
-    if (!PANEL_NAMES.has(panelName) || getConsent() !== 'granted' ||
-        !MEASUREMENT_ID || MEASUREMENT_ID === PLACEHOLDER || typeof window.gtag !== 'function') return false
-    window.trackEvent('panel_view', {
-      panel_name: panelName,
-      page_location: 'https://t1k2a.github.io/duelmasters-classic08-database/',
-      page_referrer: '',
-      page_title: 'デュエマ クラシック08 データベース',
-    })
-    return true
+    return window.trackEvent('panel_view', { panel_name: panelName }) === true
   }
 
   const sentOnce = new Set()
   window.trackEventOnce = function (key, eventName, params) {
     if (typeof key !== 'string' || !key || sentOnce.has(key)) return
     const clean = growthEventParams(eventName, params)
-    if (clean === null) return
+    if (clean === null) return debugReason('invalid-event')
     sentOnce.add(key)
     window.trackEvent(eventName, clean)
   }
 
   // 未設定（空 or プレースホルダ）なら安全側で何もしない。バナーもタグも出さない。
-  if (testTraffic || !MEASUREMENT_ID || MEASUREMENT_ID === PLACEHOLDER) return
+  if (disabledReason) {
+    debugReason(disabledReason)
+    return
+  }
 
   // このスクリプト自身の src からサイトのベースパスを導出する。
   // GitHub Pages のサブパス配信でも、各ページの階層差に依存せずリンクできる。
   const self = document.currentScript
   const base = self ? self.src.replace(/js\/analytics\.js.*$/, '') : ''
   const PRIVACY_URL = base + 'privacy/'
+  const DISABLE_KEY = 'ga-disable-' + MEASUREMENT_ID
 
   // 同意後にのみ gtag.js を読み込んで初期化する。
   function loadGtag() {
-    if (testTraffic || getConsent() !== 'granted' || window.__gaLoaded) return
+    if (disabledReason || getConsent() !== 'granted' || window.__gaLoaded) return
     window.__gaLoaded = true
 
     const s = document.createElement('script')
     s.async = true
     s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(MEASUREMENT_ID)
+    s.addEventListener('error', () => debugReason('tag-load-failed'), { once: true })
     document.head.appendChild(s)
 
     window.dataLayer = window.dataLayer || []
@@ -242,6 +294,7 @@
       '<p class="flex-1 leading-relaxed">' +
       'このサイトではアクセス解析に Google Analytics 4 を使用します（Cookie利用）。' +
       '<a href="' + PRIVACY_URL + '" class="underline text-indigo-300 hover:text-indigo-200">プライバシーポリシー</a>' +
+      '<span id="ga-consent-banner-error" role="alert" class="block"></span>' +
       '</p>' +
       '<div class="flex gap-2 shrink-0">' +
       '<button id="ga-consent-accept" class="bg-indigo-600 hover:bg-indigo-700 rounded-lg px-4 py-1.5 font-medium">同意する</button>' +
@@ -249,31 +302,46 @@
       '</div></div>'
     document.body.appendChild(banner)
 
-    document.getElementById('ga-consent-accept').addEventListener('click', function () {
-      setConsent('granted')
-      removeBanner()
-      loadGtag()
-    })
-    document.getElementById('ga-consent-reject').addEventListener('click', function () {
-      setConsent('denied')
-      removeBanner()
-    })
+    function saveBannerConsent(consent) {
+      if (!setConsent(consent)) {
+        document.getElementById('ga-consent-banner-error').textContent = '同意設定を保存できませんでした。'
+        return
+      }
+      syncConsent()
+    }
+    document.getElementById('ga-consent-accept').addEventListener('click', () => saveBannerConsent('granted'))
+    document.getElementById('ga-consent-reject').addEventListener('click', () => saveBannerConsent('denied'))
   }
 
-  function init() {
+  function syncConsent() {
     const consent = getConsent()
-    if (consent === 'granted') {
-      loadGtag()
-    } else if (consent === 'denied') {
-      // 何もしない（再訪問ではバナーも出さない）。
+    const wasDisabled = window[DISABLE_KEY] === true
+    const inactiveReason = disabledReason || (consent === 'granted' ? null : consentReason(consent))
+    // 既に読み込まれた Google タグの自動計測にも、別タブでの同意変更を反映する。
+    window[DISABLE_KEY] = Boolean(inactiveReason)
+    if (!inactiveReason) {
+      removeBanner()
+      if (!window.__gaLoaded) loadGtag()
+      else if (wasDisabled) window.dispatchEvent(new Event('analytics-consent-granted'))
     } else {
-      showBanner()
+      debugReason(inactiveReason)
+      if (!disabledReason && consent === null) showBanner()
+      else removeBanner()
     }
   }
 
+  window.addEventListener('storage', event => {
+    if (event.key === CONSENT_KEY || event.key === null) syncConsent()
+  })
+  window.addEventListener('pageshow', event => {
+    if (!event.persisted) return
+    disabledReason = testTrafficReason()
+    syncConsent()
+  })
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init)
+    document.addEventListener('DOMContentLoaded', syncConsent)
   } else {
-    init()
+    syncConsent()
   }
 })()

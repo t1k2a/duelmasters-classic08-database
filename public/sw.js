@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v16-card-thumbnails';
+const CACHE_VERSION = 'v17-analytics-consent';
 const CACHE_PREFIX = 'dmc08-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 

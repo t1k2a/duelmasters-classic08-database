@@ -59,19 +59,26 @@
       <ul class="list-disc pl-5 space-y-1">
         <li>ブラウザの設定から本サイトの Cookie / サイトデータ（localStorage 含む）を削除すると、次回訪問時に再び同意バナーが表示されます。</li>
         <li>Google 提供の
-          <a href="https://tools.google.com/dlpage/gaoptout?hl=ja" class="text-indigo-600 hover:underline" target="_blank" rel="noopener">Google アナリティクス オプトアウト アドオン</a>
+          <a href="https://tools.google.com/dlpage/gaoptout?hl=ja" class="text-indigo-600 hover:underline" target="_blank" rel="noopener noreferrer">Google アナリティクス オプトアウト アドオン</a>
           を導入すると、GA による計測を無効化できます。
         </li>
         <li>ブラウザの Cookie ブロック機能やプライベートブラウジングを利用する。</li>
       </ul>
-      <p>
-        このサイト上での同意状態をリセットしたい場合は、下のボタンから行えます。
-        リセット後、次回アクセス時に同意バナーが再表示されます。
-      </p>
-      <button type="button" id="ga-consent-reset"
-        class="inline-block bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg px-4 py-2">
-        アクセス解析の同意をリセット
-      </button>
+      <fieldset id="ga-consent-settings" class="space-y-3">
+        <legend class="font-semibold text-gray-900">アクセス解析の同意設定</legend>
+        <p role="status">現在の設定 <strong id="ga-consent-state">確認中</strong></p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-consent="granted"
+            class="rounded-lg border border-gray-500 px-4 py-2 font-medium hover:bg-gray-100">同意する</button>
+          <button type="button" data-consent="denied"
+            class="rounded-lg border border-gray-500 px-4 py-2 font-medium hover:bg-gray-100">同意しない</button>
+          <button type="button" id="ga-consent-reset" data-consent="reset"
+            class="rounded-lg px-4 py-2 text-indigo-700 hover:bg-gray-100">選択をリセット</button>
+        </div>
+        <p>未設定のままサイトのトップページを開くと、同意バナーが再表示されます。</p>
+        <noscript>同意設定の確認と変更には JavaScript が必要です。</noscript>
+        <p id="ga-consent-settings-error" role="alert" class="text-red-700"></p>
+      </fieldset>
     </div>
 
     <h2 class="text-lg font-semibold mt-8">お問い合わせ・改定</h2>
@@ -87,27 +94,6 @@
     </p>
   </main>
 
-  <div id="toast" class="hidden fixed bottom-8 left-1/2 -translate-x-1/2 z-50 bg-gray-900 text-white text-sm rounded-lg px-4 py-2 shadow-lg"></div>
-
-  <script>
-    // analytics.js と同じ localStorage キー 'ga-consent' を削除して同意状態をリセットする。
-    (function () {
-      const CONSENT_KEY = 'ga-consent';
-      const btn = document.getElementById('ga-consent-reset');
-      const toast = document.getElementById('toast');
-      function showToast(msg) {
-        if (!toast) { alert(msg); return; }
-        toast.textContent = msg;
-        toast.classList.remove('hidden');
-        setTimeout(function () { toast.classList.add('hidden'); }, 2500);
-      }
-      if (btn) {
-        btn.addEventListener('click', function () {
-          try { localStorage.removeItem(CONSENT_KEY); } catch (e) {}
-          showToast('同意状態をリセットしました。次回アクセス時に再度確認します。');
-        });
-      }
-    })();
-  </script>
+  <script src="../js/analytics.js"></script>
 </body>
 </html>

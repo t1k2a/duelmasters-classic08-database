@@ -26,9 +26,28 @@ try {
   for (const [name, width, theme] of [['pc-light', 1440, 'light'], ['mobile-dark', 390, 'dark']]) {
     const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: theme, serviceWorkers: 'block' });
     const tagLoads = [];
+    const events = [];
+    let measurement = 'G-QATEST123';
+    await context.exposeBinding('recordAnalyticsEvent', (_, event, params) => { events.push({ event, params }); });
+    await context.addInitScript(() => {
+      const dataLayer = [];
+      dataLayer.push = function (...entries) {
+        for (const [type, event, params] of entries) {
+          if (type === 'event') window.recordAnalyticsEvent(event, params);
+        }
+        return Array.prototype.push.apply(this, entries);
+      };
+      window.dataLayer = dataLayer;
+    });
     await context.route('**/*', async route => {
       const url = new URL(route.request().url());
-      if (url.pathname === '/js/analytics-config.js' && url.origin === base) return route.fulfill({ contentType: 'text/javascript', body: 'window.__GA_ID__="G-QATEST123";' });
+      if (url.pathname === '/js/analytics-config.js' && url.origin === base) return route.fulfill({ contentType: 'text/javascript', body: 'window.__GA_ID__=' + JSON.stringify(measurement) + ';' });
+      if (url.pathname === '/data/card-co-adoption.json' && url.origin === base) {
+        return route.fulfill({ json: { 'dm06-s08': {
+          targetRecipeCount: 164, recipeCount: 4511,
+          popular: [{ cardId: 'dm14-034', name: '地獄スクラッパー', coCount: 127, overallCount: 1308 }],
+        } } });
+      }
       if (url.hostname === 'www.googletagmanager.com') {
         tagLoads.push(route.request().frame().url());
         return route.fulfill({ contentType: 'text/javascript', body: '/* isolated QA tag */' });
@@ -72,7 +91,118 @@ try {
     await page.waitForFunction(() => new URL(location.href).searchParams.get('q') === '青銅');
     assert.equal(tagLoads.length, 2);
     assert.equal(await page.evaluate(() => localStorage.getItem('ga-consent')), 'denied');
-    console.log(`PASS ${name}: tagged landing, filter sync, accept, restored consent, denied revisit, reject`);
+
+    const reasons = [];
+    page.on('console', message => {
+      if (message.type() === 'warning' && message.text().startsWith('[Analytics]')) reasons.push(message.text());
+    });
+    events.length = 0;
+    const candidate = page.locator('#card-co-adoption a').first();
+    await page.goto(base + '/?id=dm06-s08');
+    await candidate.scrollIntoViewIfNeeded();
+    assert.deepEqual(reasons, []);
+    await page.goto(base + '/?id=dm06-s08&analytics_debug=1');
+    await candidate.scrollIntoViewIfNeeded();
+    assert.equal(tagLoads.length, 2);
+    assert.deepEqual(events, []);
+    assert.equal(reasons.filter(reason => reason === '[Analytics] consent-denied').length, 1);
+
+    await page.locator('#mobileDetail button[onclick="closeDetail()"]').click();
+    await page.locator('.catalog-nav').getByRole('link', { name: '計測設定' }).click();
+    const state = page.locator('#ga-consent-state');
+    assert.equal(await state.textContent(), '拒否済み');
+    await page.getByRole('button', { name: '選択をリセット' }).click();
+    assert.equal(await state.textContent(), '未設定');
+    await page.getByRole('link', { name: /トップへ/ }).click();
+    await page.locator('#ga-consent-accept').waitFor();
+    await page.goto(base + '/privacy/');
+    await page.getByRole('button', { name: '同意する', exact: true }).click();
+    assert.equal(await state.textContent(), '同意済み');
+    assert.equal(tagLoads.length, 2);
+    assert.deepEqual(events, []);
+
+    await page.goto(base + '/?id=dm06-s08');
+    await candidate.scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => window.dataLayer.some(([, event]) => event === 'card_co_adoption_view'));
+    await candidate.click();
+    await page.waitForURL(base + '/?id=dm14-034');
+    const relevantEvents = ['view_card_detail', 'card_co_adoption_view', 'card_co_adoption_click'];
+    assert.deepEqual(events.filter(({ event, params }) => relevantEvents.includes(event) && params.card_id === 'dm06-s08')
+      .map(({ event, params }) => [event, params.candidate_card_id]), [
+      ['view_card_detail', undefined],
+      ['card_co_adoption_view', undefined],
+      ['card_co_adoption_click', 'dm14-034'],
+    ]);
+
+    await page.waitForLoadState('networkidle');
+    const loadsBeforeConsentChange = tagLoads.length;
+    const settingsTab = await context.newPage();
+    await settingsTab.goto(base + '/privacy/');
+    await settingsTab.getByRole('button', { name: '同意しない' }).click();
+    await page.waitForFunction(() => window['ga-disable-G-QATEST123'] === true);
+    assert.equal(await page.evaluate(() => window.trackGrowthEvent('view_card_detail', { card_id: 'dm14-034' })), undefined);
+    await settingsTab.getByRole('button', { name: '選択をリセット' }).click();
+    await page.locator('#ga-consent-accept').waitFor();
+    await settingsTab.getByRole('button', { name: '同意する', exact: true }).click();
+    await page.waitForFunction(() => window['ga-disable-G-QATEST123'] === false);
+    assert.equal(await page.locator('#ga-consent-banner').count(), 0);
+    assert.equal(tagLoads.length, loadsBeforeConsentChange);
+    await settingsTab.close();
+
+    // 復元イベントを発火し、キャッシュされたページが現在の停止指定を読み直すことを確認する。
+    await page.evaluate(() => {
+      sessionStorage.setItem('ga-test-traffic', 'off');
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    });
+    assert.equal(await page.evaluate(() => window['ga-disable-G-QATEST123']), true);
+    assert.equal(await page.evaluate(() => window.trackGrowthEvent('view_card_detail', { card_id: 'dm14-034' })), undefined);
+    await page.evaluate(() => {
+      sessionStorage.removeItem('ga-test-traffic');
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    });
+    assert.equal(await page.evaluate(() => window['ga-disable-G-QATEST123']), false);
+
+    await page.goto(base + '/privacy/');
+    await page.evaluate(() => {
+      Storage.prototype.setItem = () => { throw new Error('private input'); };
+    });
+    await page.getByRole('button', { name: '同意しない' }).click();
+    await page.getByRole('alert').getByText('同意設定を保存できませんでした。', { exact: false }).waitFor();
+    assert.equal(await state.textContent(), '同意済み');
+    await page.reload();
+    await page.getByRole('button', { name: '同意しない' }).click();
+    assert.equal(await state.textContent(), '拒否済み');
+    await page.getByRole('button', { name: '同意する', exact: true }).click();
+
+    const beforeOff = { tags: tagLoads.length, events: events.length };
+    await page.goto(base + '/privacy/?analytics=off');
+    await page.goto(base + '/?id=dm06-s08&analytics_debug=1');
+    await candidate.scrollIntoViewIfNeeded();
+    assert.equal(reasons.includes('[Analytics] analytics-off'), true);
+    assert.equal(await page.locator('#ga-consent-banner').count(), 0);
+    assert.equal((await page.evaluate(() => window.dataLayer.length)), 0);
+    assert.deepEqual({ tags: tagLoads.length, events: events.length }, beforeOff);
+
+    measurement = '';
+    await page.goto(base + '/?id=dm06-s08&analytics=on&analytics_debug=1');
+    await candidate.scrollIntoViewIfNeeded();
+    assert.equal(reasons.includes('[Analytics] measurement-id-missing'), true);
+    assert.equal(await page.locator('#ga-consent-banner').count(), 0);
+    assert.deepEqual({ tags: tagLoads.length, events: events.length }, beforeOff);
+
+    measurement = 'G-QATEST123';
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'sessionStorage', {
+        get() { throw new Error('private input'); },
+      });
+    });
+    await page.goto(base + '/?id=dm06-s08&analytics_debug=1');
+    await candidate.scrollIntoViewIfNeeded();
+    assert.equal(reasons.includes('[Analytics] session-storage-unavailable'), true);
+    assert.equal(reasons.some(reason => reason.includes('private input')), false);
+    assert.equal(await page.locator('#ga-consent-banner').count(), 0);
+    assert.deepEqual({ tags: tagLoads.length, events: events.length }, beforeOff);
+    console.log(`PASS ${name}: consent lifecycle, storage failure, three card events, tab opt-out and missing ID`);
     await context.close();
   }
 } finally {

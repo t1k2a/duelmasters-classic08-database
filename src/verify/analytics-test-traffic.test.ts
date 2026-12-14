@@ -18,7 +18,7 @@ function harness(options: Options = {}) {
   const elements = new Map<string, any>();
   const handlers = new Map<string, () => void>();
   const context = vm.createContext({
-    URLSearchParams, Event, dispatchEvent: () => true,
+    URLSearchParams, Event, addEventListener() {}, dispatchEvent: () => true,
     location: { hostname: options.hostname || 'analytics.test', search: options.search || '' },
     sessionStorage: {
       getItem(key: string) {
@@ -46,13 +46,14 @@ function harness(options: Options = {}) {
     },
     document: {
       readyState: 'complete', currentScript: null,
-      createElement: () => ({ remove() { elements.delete('ga-consent-banner'); } }),
+      createElement: () => ({ addEventListener() {}, remove() { elements.delete('ga-consent-banner'); } }),
       head: { appendChild: (tag: unknown) => tags.push(tag) },
       body: { appendChild: (el: any) => {
         elements.set(el.id, el);
         for (const id of ['ga-consent-accept', 'ga-consent-reject']) {
           elements.set(id, { addEventListener: (_event: string, fn: () => void) => handlers.set(id, fn) });
         }
+        elements.set('ga-consent-banner-error', { textContent: '' });
       } },
       getElementById: (id: string) => elements.get(id) || null,
     },
@@ -162,11 +163,14 @@ test('停止指定を書き込めないタブではクエリなしの遷移先�
 });
 
 test('同意の保存エラーや測定IDの未設定時はタグを読み込まない', () => {
-  for (const options of [
-    { consent: null, consentWriteError: true }, { consentReadError: true },
-  ]) {
-    const h = harness(options);
-    h.handlers.get('ga-consent-accept')!();
+  const writeError = harness({ consent: null, consentWriteError: true });
+  writeError.handlers.get('ga-consent-accept')!();
+  assert.equal(writeError.elements.has('ga-consent-banner'), true);
+  assert.match(writeError.elements.get('ga-consent-banner-error').textContent, /保存できませんでした/);
+
+  const readError = harness({ consentReadError: true });
+  assert.equal(readError.elements.has('ga-consent-banner'), false);
+  for (const h of [writeError, readError]) {
     h.emit();
     assert.deepEqual(h.tags, []);
     assert.deepEqual(h.events(), []);

@@ -71,7 +71,7 @@ try {
           });
           assert.ok(metrics.searchBottom <= metrics.shellTop, JSON.stringify(metrics));
           assert.deepEqual(await page.locator('.catalog-header').boundingBox(), headerBefore);
-          assert.equal(await page.locator('.catalog-nav a').count(), 3);
+          assert.equal(await page.locator('.catalog-nav').getByRole('link', {name: '計測設定'}).getAttribute('href'), 'privacy/#ga-consent-settings');
           await page.screenshot({ path: path.join(artifacts, `${name}-scrolled.png`) });
           console.log(`SCROLL ${name}: ${JSON.stringify(metrics)}`);
           await page.locator('#deckFab').click();
