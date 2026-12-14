@@ -30,7 +30,7 @@ const server = createServer(async (request, response) => {
       return;
     }
     if (relative === 'sw.js') {
-      const content = useOldWorker ? worker.replace('v16-card-thumbnails', 'v14-announcements') : worker;
+      const content = useOldWorker ? worker.replace('v17-analytics-consent', 'v16-card-thumbnails') : worker;
       response.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' }).end(content);
       return;
     }
@@ -256,9 +256,9 @@ try {
   await controlledPage.evaluate(async () => { await navigator.serviceWorker.register('../sw.js'); });
   await controlledPage.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
   const cachedCards = [{ id: 'dm06-s08', name: '保存済みのボルメテウス' }];
-  assert((await controlledPage.evaluate(() => caches.keys())).includes('dmc08-v14-announcements'));
+  assert((await controlledPage.evaluate(() => caches.keys())).includes('dmc08-v16-card-thumbnails'));
   await controlledPage.evaluate(async ({ recipeUrl, catalogUrl, cards }) => {
-    const stale = await caches.open('dmc08-v14-announcements');
+    const stale = await caches.open('dmc08-v16-card-thumbnails');
     await stale.put(recipeUrl, new Response('old cached recipe', { headers: { 'Content-Type': 'text/html' } }));
     await stale.put(catalogUrl, new Response(JSON.stringify(cards), { headers: { 'Content-Type': 'application/json' } }));
   }, { recipeUrl: legacy + '/', catalogUrl: base + 'cards.json', cards: cachedCards });
@@ -269,7 +269,7 @@ try {
     window.workerUpdated = false;
     const checkCaches = setInterval(async () => {
       const names = await caches.keys();
-      if (names.includes('dmc08-v16-card-thumbnails') && !names.includes('dmc08-v14-announcements') &&
+      if (names.includes('dmc08-v17-analytics-consent') && !names.includes('dmc08-v16-card-thumbnails') &&
           navigator.serviceWorker.controller?.state === 'activated') {
         window.workerUpdated = true;
         clearInterval(checkCaches);
