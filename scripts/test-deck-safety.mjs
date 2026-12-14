@@ -120,25 +120,100 @@ test('activate removes only obsolete caches with this app prefix', async () => {
   let claimed = false;
   const context = vm.createContext({ URL, self: { registration: { scope: 'https://example.test/app/' },
     addEventListener: (name, fn) => { listeners[name] = fn; }, clients: { claim: () => { claimed = true; } } },
-    caches: { keys: async () => ['dmc08-v1', 'dmc08-v2', 'dmc08-v3', 'dmc08-v4', 'dmc08-v4-deck-progress', 'dmc08-v5-recipe-focus', 'dmc08-v6-shared-shop-links', 'dmc08-v7-deck-onboarding', 'dmc08-v7-panel-views', 'dmc08-v8-deck-onboarding-panel-views', 'dmc08-v9-analytics-storage-guard', 'dmc08-v10-lazy-recipes', 'dmc08-v11-recipe-detail', 'dmc08-v12-static-tailwind', 'dmc08-v13-cards-2009', 'dmc08-v14-announcements', 'dmc08-v15-card-co-adoption', 'dmc08-v16-card-thumbnails', 'other-app-v3', 'dmc080-v1'], delete: async key => deleted.push(key) } });
+    caches: { keys: async () => ['dmc08-v1', 'dmc08-v2', 'dmc08-v3', 'dmc08-v4', 'dmc08-v4-deck-progress', 'dmc08-v5-recipe-focus', 'dmc08-v6-shared-shop-links', 'dmc08-v7-deck-onboarding', 'dmc08-v7-panel-views', 'dmc08-v8-deck-onboarding-panel-views', 'dmc08-v9-analytics-storage-guard', 'dmc08-v10-lazy-recipes', 'dmc08-v11-recipe-detail', 'dmc08-v12-static-tailwind', 'dmc08-v13-cards-2009', 'dmc08-v14-announcements', 'dmc08-v15-card-co-adoption', 'dmc08-v16-card-thumbnails', 'dmc08-v17-analytics-consent', 'other-app-v3', 'dmc080-v1'], delete: async key => deleted.push(key) } });
   vm.runInContext(fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), context);
   let done;
   listeners.activate({ waitUntil: promise => { done = promise; } });
   await done;
-  assert.deepEqual(deleted, ['dmc08-v1', 'dmc08-v2', 'dmc08-v3', 'dmc08-v4', 'dmc08-v4-deck-progress', 'dmc08-v5-recipe-focus', 'dmc08-v6-shared-shop-links', 'dmc08-v7-deck-onboarding', 'dmc08-v7-panel-views', 'dmc08-v8-deck-onboarding-panel-views', 'dmc08-v9-analytics-storage-guard', 'dmc08-v10-lazy-recipes', 'dmc08-v11-recipe-detail', 'dmc08-v12-static-tailwind', 'dmc08-v13-cards-2009', 'dmc08-v14-announcements', 'dmc08-v15-card-co-adoption', 'dmc08-v16-card-thumbnails']);
+  assert.deepEqual(deleted, ['dmc08-v1', 'dmc08-v2', 'dmc08-v3', 'dmc08-v4', 'dmc08-v4-deck-progress', 'dmc08-v5-recipe-focus', 'dmc08-v6-shared-shop-links', 'dmc08-v7-deck-onboarding', 'dmc08-v7-panel-views', 'dmc08-v8-deck-onboarding-panel-views', 'dmc08-v9-analytics-storage-guard', 'dmc08-v10-lazy-recipes', 'dmc08-v11-recipe-detail', 'dmc08-v12-static-tailwind', 'dmc08-v13-cards-2009', 'dmc08-v14-announcements', 'dmc08-v15-card-co-adoption', 'dmc08-v16-card-thumbnails', 'dmc08-v17-analytics-consent']);
   assert.equal(claimed, true);
 });
 
-test('shop runtime bypasses stale SW caches and revalidates HTTP cache', async () => {
+test('fixed-path scripts bypass stale SW caches and revalidate HTTP cache', async () => {
   const listeners = {}, calls = [];
   const context = vm.createContext({ URL, self: { registration: { scope: 'https://example.test/app/' }, addEventListener: (name, fn) => { listeners[name] = fn; } }, fetch: async (...args) => { calls.push(args); return 'fresh'; } });
   vm.runInContext(fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), context);
-  const request = { method: 'GET', url: 'https://example.test/app/js/shop-links.js' };
-  let response;
-  listeners.fetch({ request, respondWith: p => { response = p; } });
-  assert.equal(await response, 'fresh');
-  assert.equal(calls[0][0], request);
-  assert.equal(calls[0][1].cache, 'no-cache');
+  for (const path of ['shop-links.js', 'analytics.js', 'analytics-config.js?v=1']) {
+    const request = { method: 'GET', url: 'https://example.test/app/js/' + path };
+    let response;
+    listeners.fetch({ request, respondWith: p => { response = p; } });
+    assert.equal(await response, 'fresh');
+    assert.equal(calls.at(-1)[0], request);
+    assert.equal(calls.at(-1)[1].cache, 'no-cache');
+  }
+});
+
+function shellHarness(fetch, { cached = new Response('saved shell'), expire = false } = {}) {
+  const listeners = {};
+  const writes = [];
+  const indexUrl = 'https://example.test/app/index.html';
+  const context = vm.createContext({
+    URL, Response, AbortController, fetch, clearTimeout,
+    setTimeout: expire ? (callback, timeout) => {
+      assert.equal(timeout, 3000);
+      return setTimeout(callback, 0);
+    } : setTimeout,
+    self: { registration: { scope: 'https://example.test/app/' }, addEventListener: (name, fn) => { listeners[name] = fn; } },
+    caches: { open: async () => ({
+      match: async key => { assert.equal(key, indexUrl); return cached?.clone(); },
+      put: async (key, value) => { writes.push([key, await value.text()]); },
+    }) },
+  });
+  vm.runInContext(fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), context);
+  function navigate(path) {
+    let response, completion;
+    const request = { method: 'GET', mode: 'navigate', url: new URL(path, indexUrl).href };
+    listeners.fetch({ request, respondWith: p => { response = p; }, waitUntil: p => { completion = p; } });
+    return { response, completion };
+  }
+  return { navigate, writes, indexUrl };
+}
+
+test('shell revalidates the requested URL and saves HTML under one canonical key', async () => {
+  const h = shellHarness(async (request, options) => {
+    assert.equal(request.url, 'https://example.test/app/?id=dm06-s08');
+    assert.equal(options.cache, 'no-cache');
+    return new Response('fresh shell', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+  });
+  const { response, completion } = h.navigate('./?id=dm06-s08');
+  assert.equal(await (await response).text(), 'fresh shell');
+  await completion;
+  assert.deepEqual(h.writes, [[h.indexUrl, 'fresh shell']]);
+});
+
+test('shell falls back on outages, passes through 404 and only caches HTML', async () => {
+  for (const [fetchShell, text, status] of [
+    [async () => { throw new Error('offline'); }, 'saved shell', 200],
+    [async () => new Response('unavailable', { status: 503 }), 'saved shell', 200],
+    [async () => new Response('not found', { status: 404 }), 'not found', 404],
+    [async () => new Response('plain response'), 'plain response', 200],
+  ]) {
+    const h = shellHarness(fetchShell);
+    const { response, completion } = h.navigate('./index.html?q=dragon');
+    const result = await response;
+    assert.equal(result.status, status);
+    assert.equal(await result.text(), text);
+    await completion;
+    assert.deepEqual(h.writes, []);
+  }
+});
+
+test('shell aborts a slow request only when a saved page is available', async () => {
+  const warm = shellHarness((_, { signal }) => new Promise((resolve, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+  }), { expire: true });
+  const timed = warm.navigate('./');
+  assert.equal(await (await timed.response).text(), 'saved shell');
+  await timed.completion;
+  assert.deepEqual(warm.writes, []);
+
+  const cold = shellHarness(async (_, { signal }) => {
+    assert.equal(signal, undefined);
+    return new Response('unavailable', { status: 503 });
+  }, { cached: null, expire: true });
+  const uncached = cold.navigate('./');
+  assert.equal((await uncached.response).status, 503);
+  await uncached.completion;
 });
 
 test('recipe retry replaces Cache Storage using the refreshed response', async () => {
@@ -156,7 +231,7 @@ test('recipe retry replaces Cache Storage using the refreshed response', async (
   listeners.fetch({ request, respondWith: promise => { response = promise; }, waitUntil: promise => { cached = promise; } });
   assert.equal(await response, fresh);
   await cached;
-  assert.deepEqual(writes, [['dmc08-v17-analytics-consent', request, { redirected: false }]]);
+  assert.deepEqual(writes, [['dmc08-v18-network-first-shell', request, { redirected: false }]]);
 });
 
 test('new service worker precache reloads the shell from the network', async () => {
