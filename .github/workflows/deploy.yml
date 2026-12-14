@@ -44,11 +44,12 @@ jobs:
           npm run verify:pool
 
       # GA4測定IDを public/js/analytics-config.js に注入する（IDはリポジトリ変数から）。
-      # 未設定でもビルドは通り、空値（計測ノーオペ）になる。
+      # 本番公開では有効な形式のIDか、明示的な計測無効化を必須にする。
       - name: Build analytics config
         env:
           GA_MEASUREMENT_ID: ${{ vars.GA_MEASUREMENT_ID }}
-        run: npm run build:analytics-config
+          GA_ANALYTICS_DISABLED: ${{ vars.GA_ANALYTICS_DISABLED }}
+        run: npm run build:analytics-config -- --require-measurement-id
 
       - name: Build recipe detail data
         run: npm run build:recipe-details
