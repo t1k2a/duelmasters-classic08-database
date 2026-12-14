@@ -1,10 +1,17 @@
-const CACHE_VERSION = 'v17-analytics-consent';
+const CACHE_VERSION = 'v18-network-first-shell';
 const CACHE_PREFIX = 'dmc08-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 
 // SW のスコープ（GitHub Pages サブパス /duelmasters-classic08-database/）を基準に解決する
 const SCOPE = new URL(self.registration.scope);
 const CARD_CATALOG_URL = new URL('./cards.json', SCOPE).toString();
+const APP_SHELL_URL = new URL('./index.html', SCOPE);
+const APP_SHELL_TIMEOUT_MS = 3000;
+const REVALIDATE_PATHS = [
+  './js/shop-links.js',
+  './js/analytics.js',
+  './js/analytics-config.js',
+].map((p) => new URL(p, SCOPE).pathname);
 
 // 必須 app shell（1件でも失敗したら install を中断する）
 const PRECACHE_REQUIRED = [
@@ -18,7 +25,6 @@ const PRECACHE_REQUIRED = [
 
 // 任意（失敗してもキャッシュをベストエフォートで埋める）
 const PRECACHE_OPTIONAL = [
-  './',
   './meta.html',
   './ogp.png',
   './icons/icon-180.png',
@@ -125,6 +131,34 @@ function cacheFirst(request) {
   return caches.match(request).then((cached) => cached || fetch(request));
 }
 
+async function fetchAppShell(request) {
+  const cache = await caches.open(CACHE_NAME).catch(() => null);
+  const cached = await cache?.match(APP_SHELL_URL.href).catch(() => undefined);
+  const controller = cached ? new AbortController() : null;
+  const timeout = controller ? setTimeout(() => controller.abort(), APP_SHELL_TIMEOUT_MS) : null;
+
+  let response;
+  let canSave;
+  try {
+    response = await fetch(request, { cache: 'no-cache', signal: controller?.signal });
+    canSave = cache && response.status === 200 && !response.redirected &&
+      /^text\/html(?:[;\s]|$)/i.test(response.headers.get('Content-Type') ?? '');
+    // 保存済みHTMLがあるときは、レスポンス本文の停滞もタイムアウトの対象にする。
+    if (cached && canSave) await response.clone().arrayBuffer();
+  } catch (error) {
+    if (cached) return { response: cached };
+    throw error;
+  } finally {
+    if (timeout !== null) clearTimeout(timeout);
+  }
+
+  if (response.status >= 500 && cached) return { response: cached };
+
+  // クエリ付きのナビゲーションも、静的なトップHTMLは共通のURLで保存する。
+  const saved = canSave ? cache.put(APP_SHELL_URL.href, response.clone()).catch(() => {}) : undefined;
+  return { response: await stripRedirect(response), saved };
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
@@ -139,9 +173,16 @@ self.addEventListener('fetch', (event) => {
 
   const href = url.toString();
 
-  // Shop URLs live in a fixed-path runtime. Revalidate it on every page load.
-  if (url.pathname === new URL('./js/shop-links.js', SCOPE).pathname) {
+  // 固定URLのスクリプトはHTTPキャッシュを再検証する。
+  if (REVALIDATE_PATHS.includes(url.pathname)) {
     event.respondWith(fetch(request, { cache: 'no-cache' }));
+    return;
+  }
+
+  if (request.mode === 'navigate' && (url.pathname === SCOPE.pathname || url.pathname === APP_SHELL_URL.pathname)) {
+    const result = fetchAppShell(request);
+    event.respondWith(result.then(({ response }) => response));
+    event.waitUntil(result.then(({ saved }) => saved).catch(() => {}));
     return;
   }
 
@@ -177,7 +218,7 @@ self.addEventListener('fetch', (event) => {
       // ネットワークエラーになる。フラグを落としてから返す。
       fetch(request)
         .then(stripRedirect)
-        .catch(() => caches.match(new URL('./index.html', SCOPE).toString()))
+        .catch(() => caches.match(APP_SHELL_URL.href))
     );
     return;
   }

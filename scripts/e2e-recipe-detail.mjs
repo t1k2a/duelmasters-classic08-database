@@ -18,6 +18,7 @@ const icon = await readFile(resolve(root, 'icons/icon-192.png'));
 const worker = await readFile(resolve(root, 'sw.js'), 'utf8');
 let useOldWorker = false;
 let checkingWorker = false;
+let shellRevision;
 const server = createServer(async (request, response) => {
   const url = new URL(request.url, 'http://localhost');
   if (!url.pathname.startsWith(prefix)) { response.writeHead(404).end(); return; }
@@ -30,7 +31,7 @@ const server = createServer(async (request, response) => {
       return;
     }
     if (relative === 'sw.js') {
-      const content = useOldWorker ? worker.replace('v17-analytics-consent', 'v16-card-thumbnails') : worker;
+      const content = useOldWorker ? worker.replace('v18-network-first-shell', 'v17-analytics-consent') : worker;
       response.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' }).end(content);
       return;
     }
@@ -40,8 +41,23 @@ const server = createServer(async (request, response) => {
       return;
     }
     const filename = isDirectory ? resolve(file, 'index.html') : file;
-    const content = await readFile(filename);
+    let content = await readFile(filename);
     const extension = extname(filename);
+    if (shellRevision && (relative === '' || relative === 'index.html')) {
+      const status = Number(url.searchParams.get('qa_status'));
+      if ([404, 503].includes(status)) {
+        response.writeHead(status, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end(String(status));
+        return;
+      }
+      if (url.searchParams.has('qa_slow_body')) {
+        response.writeHead(200, { 'Content-Type': 'text/html' });
+        response.write('<!DOCTYPE html><html>');
+        const timer = setTimeout(() => response.end('<body>遅いHTML</body></html>'), 6000);
+        response.once('close', () => clearTimeout(timer));
+        return;
+      }
+      content = Buffer.from(content.toString().replace('</head>', `<meta name="qa-shell" content="${shellRevision}"></head>`));
+    }
     const gzip = !checkingWorker && extension !== '.png' && request.headers['accept-encoding']?.includes('gzip');
     response.writeHead(200, {
       'Content-Type': mime[extension] || 'application/octet-stream',
@@ -256,9 +272,9 @@ try {
   await controlledPage.evaluate(async () => { await navigator.serviceWorker.register('../sw.js'); });
   await controlledPage.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
   const cachedCards = [{ id: 'dm06-s08', name: '保存済みのボルメテウス' }];
-  assert((await controlledPage.evaluate(() => caches.keys())).includes('dmc08-v16-card-thumbnails'));
+  assert((await controlledPage.evaluate(() => caches.keys())).includes('dmc08-v17-analytics-consent'));
   await controlledPage.evaluate(async ({ recipeUrl, catalogUrl, cards }) => {
-    const stale = await caches.open('dmc08-v16-card-thumbnails');
+    const stale = await caches.open('dmc08-v17-analytics-consent');
     await stale.put(recipeUrl, new Response('old cached recipe', { headers: { 'Content-Type': 'text/html' } }));
     await stale.put(catalogUrl, new Response(JSON.stringify(cards), { headers: { 'Content-Type': 'application/json' } }));
   }, { recipeUrl: legacy + '/', catalogUrl: base + 'cards.json', cards: cachedCards });
@@ -269,7 +285,7 @@ try {
     window.workerUpdated = false;
     const checkCaches = setInterval(async () => {
       const names = await caches.keys();
-      if (names.includes('dmc08-v17-analytics-consent') && !names.includes('dmc08-v16-card-thumbnails') &&
+      if (names.includes('dmc08-v18-network-first-shell') && !names.includes('dmc08-v17-analytics-consent') &&
           navigator.serviceWorker.controller?.state === 'activated') {
         window.workerUpdated = true;
         clearInterval(checkCaches);
@@ -292,6 +308,39 @@ try {
   await controlled.close();
   checkingWorker = false;
   console.log('旧 Service Worker・更新後の Service Worker・旧キャッシュ検証 OK');
+
+  checkingWorker = true;
+  shellRevision = 'initial';
+  const shellContext = await browser.newContext({ serviceWorkers: 'allow' });
+  const shellPage = await shellContext.newPage();
+  const revision = shellPage.locator('meta[name="qa-shell"]');
+  await shellPage.goto(base + '?analytics=off');
+  await shellPage.evaluate(() => navigator.serviceWorker.register('./sw.js').then(() => undefined));
+  await shellPage.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  assert.equal(await revision.getAttribute('content'), 'initial');
+  shellRevision = 'updated';
+  const search = base + 'index.html?q=ドラゴン&analytics=off';
+  await shellPage.goto(search);
+  assert.equal(await revision.getAttribute('content'), 'updated');
+  await shellPage.waitForFunction(async ({ indexUrl, catalogUrl }) => {
+    const cache = await caches.open('dmc08-v18-network-first-shell');
+    const shell = await cache.match(indexUrl);
+    return (await shell?.text())?.includes('name="qa-shell" content="updated"') && Boolean(await cache.match(catalogUrl));
+  }, { indexUrl: base + 'index.html', catalogUrl: base + 'cards.json' });
+  await shellContext.setOffline(true);
+  await shellPage.goto(base + '?q=ドラゴン');
+  assert.equal(await revision.getAttribute('content'), 'updated');
+  await shellPage.waitForFunction(() => document.querySelector('#textSearch').value === 'ドラゴン');
+  await shellPage.locator('#cardList .card-row').first().waitFor({ state: 'visible' });
+  assert.equal(new URL(shellPage.url()).searchParams.get('q'), 'ドラゴン');
+  await shellContext.setOffline(false);
+  assert.equal((await shellPage.goto(base + '?qa_slow_body=1')).status(), 200);
+  assert.equal(await revision.getAttribute('content'), 'updated');
+  assert.equal((await shellPage.goto(base + '?qa_status=503')).status(), 200);
+  assert.equal(await revision.getAttribute('content'), 'updated');
+  assert.equal((await shellPage.goto(base + '?qa_status=404')).status(), 404);
+  await shellContext.close();
+  console.log('トップHTMLの再取得・オフライン復帰・5xxフォールバック・404の維持 OK');
 } finally {
   await browser?.close();
   server.closeAllConnections();
