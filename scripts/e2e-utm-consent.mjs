@@ -14,7 +14,8 @@ const server = http.createServer(async (req, res) => {
     const pathname = new URL(req.url, 'http://localhost').pathname;
     const filename = path.resolve(root, '.' + (pathname.endsWith('/') ? pathname + 'index.html' : pathname));
     if (!filename.startsWith(root + path.sep)) { res.writeHead(403).end(); return; }
-    res.writeHead(200, { 'Content-Type': mime[path.extname(filename)] || 'application/octet-stream' }).end(await fs.readFile(filename));
+    const content = await fs.readFile(filename);
+    res.writeHead(200, { 'Content-Type': mime[path.extname(filename)] || 'application/octet-stream' }).end(content);
   } catch { res.writeHead(404).end(); }
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -125,7 +126,8 @@ try {
     await candidate.scrollIntoViewIfNeeded();
     await page.waitForFunction(() => window.dataLayer.some(([, event]) => event === 'card_co_adoption_view'));
     await candidate.click();
-    await page.waitForURL(base + '/?id=dm14-034');
+    await page.waitForFunction(() => selectedCard === 'dm14-034');
+    assert.equal(page.url(), base + '/?id=dm06-s08');
     const relevantEvents = ['view_card_detail', 'card_co_adoption_view', 'card_co_adoption_click'];
     assert.deepEqual(events.filter(({ event, params }) => relevantEvents.includes(event) && params.card_id === 'dm06-s08')
       .map(({ event, params }) => [event, params.candidate_card_id]), [
@@ -133,6 +135,8 @@ try {
       ['card_co_adoption_view', undefined],
       ['card_co_adoption_click', 'dm14-034'],
     ]);
+    await page.getByRole('button', { name: '← 戻る', exact: true }).click();
+    await page.waitForFunction(() => selectedCard === 'dm06-s08');
 
     await page.waitForLoadState('networkidle');
     const loadsBeforeConsentChange = tagLoads.length;

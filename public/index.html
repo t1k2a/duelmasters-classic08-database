@@ -413,15 +413,18 @@
 <!-- カード詳細 ボトムシート（全幅） -->
 <div id="mobileDetail" class="fixed inset-0 bg-black/50 z-30 hidden" onclick="closeDetail(event)">
   <div class="absolute bottom-0 left-0 right-0 flex justify-center" onclick="event.stopPropagation()">
-    <div class="w-full max-w-[430px] bg-white rounded-t-2xl max-h-[85vh] overflow-y-auto p-5">
-      <div class="flex justify-between items-start gap-3 mb-4">
+    <div class="flex w-full max-w-[430px] flex-col bg-white rounded-t-2xl max-h-[85vh]">
+      <div class="flex shrink-0 justify-between items-start gap-3 px-5 pt-5 pb-4">
         <h2 id="detailName" tabindex="-1" class="font-bold text-base leading-snug min-w-0 break-words"></h2>
         <div class="flex items-center gap-2 shrink-0">
-          <button id="backToDeckBtn" onclick="backToDeck()" class="hidden text-xs text-indigo-600 border border-indigo-300 rounded-full px-3 py-1 hover:bg-indigo-50">← デッキ</button>
-          <button onclick="closeDetail()" class="text-gray-400 text-xl leading-none">&times;</button>
+          <button id="detailBackBtn" type="button" onclick="goBackInDetail()" class="hidden text-xs text-indigo-600 dark:text-indigo-300 border border-indigo-300 rounded-full px-3 py-2 hover:bg-indigo-50 dark:hover:bg-slate-800">← 戻る</button>
+          <button id="backToDeckBtn" type="button" onclick="backToDeck()" class="hidden text-xs text-indigo-600 dark:text-indigo-300 border border-indigo-300 rounded-full px-3 py-2 hover:bg-indigo-50 dark:hover:bg-slate-800">← デッキ</button>
+          <button type="button" onclick="closeDetail()" aria-label="閉じる" class="text-gray-400 text-xl leading-none">&times;</button>
         </div>
       </div>
-      <div id="detailBody"></div>
+      <div id="detailScroll" class="min-h-0 overflow-y-auto px-5 pb-5">
+        <div id="detailBody"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -450,6 +453,8 @@ let GROWTH_PAGES = [];
 let restoredRecipeId = '';
 const CIV_COLORS = {光:'civ-光',水:'civ-水',闇:'civ-闇',火:'civ-火',自然:'civ-自然'};
 let selectedCard = null;
+let detailFromDeck = false;
+const detailHistory = [];
 let mobileCivFilter = new Set(['光','水','闇','火','自然']);
 let debounceTimer = null;
 let urlTimer = null;
@@ -1058,18 +1063,12 @@ function renderRecipes(cardId, recipes) {
   document.getElementById('detailName').textContent = '📋 デッキレシピ';
   document.getElementById('detailBody').innerHTML = `
     <div class="space-y-3">
-      <button onclick="returnToRecipeCard()"
-        class="text-xs text-indigo-600 hover:text-indigo-800 hover:underline">← カードに戻る</button>
       ${body}
     </div>`;
+  updateDetailBackButtons();
+  document.getElementById('detailScroll').scrollTop = 0;
   document.getElementById('mobileDetail').classList.remove('hidden');
   document.getElementById('detailName').focus();
-}
-
-function returnToRecipeCard() {
-  const fromDeck = !document.getElementById('backToDeckBtn').classList.contains('hidden');
-  selectCard(selectedCard, fromDeck);
-  document.querySelector('#detailRecipeButton button').focus();
 }
 
 function relatedCardsHTML(c) {
@@ -1079,12 +1078,12 @@ function relatedCardsHTML(c) {
   ).slice(0, 6);
   if (!related.length) return '';
   const cells = related.map(r => `
-    <div class="cursor-pointer" onclick="selectCard('${r.id}')">
-      <img src="https://dm.takaratomy.co.jp/wp-content/card/cardimage/${r.id}.jpg"
+    <button type="button" class="text-left" data-card-id="${escapeHtml(r.id)}" onclick="openRelatedCard(this.dataset.cardId)">
+      <img src="https://dm.takaratomy.co.jp/wp-content/card/cardimage/${encodeURIComponent(r.id)}.jpg"
         alt="" loading="lazy" onerror="this.style.display='none'"
         class="w-full aspect-[5/7] object-cover rounded bg-gray-100">
-      <div class="text-[10px] text-gray-600 mt-0.5 leading-tight line-clamp-2">${escapeHtml(r.name)}</div>
-    </div>`).join('');
+      <span class="text-[10px] text-gray-600 mt-0.5 leading-tight line-clamp-2">${escapeHtml(r.name)}</span>
+    </button>`).join('');
   return `
     <div>
       <div class="text-xs text-gray-400 uppercase tracking-wide mb-1">関連カード</div>
@@ -1251,21 +1250,71 @@ function detailHTML(c) {
 }
 
 function selectCard(id, fromDeck = false) {
-  const c = CARDS.find(x => x.id === id);
+  const c = cardById(id);
   if (!c) return;
-  selectedCard = id;
+  detailHistory.length = 0;
+  detailFromDeck = fromDeck;
+  renderCardDetail(c);
+}
+
+function openRelatedCard(id) {
+  const detail = document.getElementById('mobileDetail');
+  const c = cardById(id);
+  if (!c || detail.classList.contains('hidden') || detail.dataset.analyticsPanel !== 'card_detail') return false;
+  if (id === selectedCard) return true;
+  detailHistory.push({ id: selectedCard, scrollTop: document.getElementById('detailScroll').scrollTop });
+  renderCardDetail(c);
+  document.getElementById('detailName').focus();
+  return true;
+}
+
+function goBackInDetail() {
+  if (document.getElementById('mobileDetail').dataset.analyticsPanel === 'recipe') {
+    renderCardDetail(cardById(selectedCard));
+    document.querySelector('#detailRecipeButton button').focus();
+    return;
+  }
+  const previous = detailHistory.pop();
+  if (!previous) return;
+  const recommendations = renderCardDetail(cardById(previous.id));
+  document.getElementById('detailName').focus({ preventScroll: true });
+  const scroll = document.getElementById('detailScroll');
+  scroll.scrollTop = previous.scrollTop;
+  const initialScroll = scroll.scrollTop;
+  if (initialScroll < previous.scrollTop) {
+    const content = document.getElementById('detailBody').firstElementChild;
+    // 共採用欄が後から広がる場合も、操作中の新しいスクロール位置は上書きしない。
+    recommendations?.then(() => {
+      if (content.isConnected && scroll.scrollTop === initialScroll) scroll.scrollTop = previous.scrollTop;
+    });
+  }
+}
+
+function updateDetailBackButtons() {
+  const showingRecipes = document.getElementById('mobileDetail').dataset.analyticsPanel === 'recipe';
+  const canGoBack = showingRecipes || detailHistory.length > 0;
+  const back = document.getElementById('detailBackBtn');
+  back.textContent = showingRecipes ? '← カードに戻る' : '← 戻る';
+  back.classList.toggle('hidden', !canGoBack);
+  document.getElementById('backToDeckBtn').classList.toggle('hidden', canGoBack || !detailFromDeck);
+}
+
+function renderCardDetail(c) {
+  selectedCard = c.id;
   document.getElementById('mobileDetail').dataset.analyticsPanel = 'card_detail';
   renderList();
   document.getElementById('deckPanel').classList.add('hidden');
   document.getElementById('detailName').innerHTML = detailNameHTML(c);
   document.getElementById('detailBody').innerHTML = detailHTML(c);
   window.ShopLinks?.apply(document.getElementById('detailBody'));
-  document.getElementById('backToDeckBtn').classList.toggle('hidden', !fromDeck);
+  updateDetailBackButtons();
+  document.getElementById('detailScroll').scrollTop = 0;
   document.getElementById('mobileDetail').classList.remove('hidden');
-  window.renderCardCoAdoption?.(c.id);
+  const recommendations = window.renderCardCoAdoption?.(c.id);
   if (window.trackGrowthEvent) {
     window.trackGrowthEvent('view_card_detail', { card_id: c.id });
   }
+  return recommendations;
 }
 
 async function copyCardURL() {
@@ -1291,7 +1340,7 @@ async function copyCardURL() {
 }
 
 function backToDeck() {
-  document.getElementById('mobileDetail').classList.add('hidden');
+  closeDetail();
   document.getElementById('deckPanel').classList.remove('hidden');
 }
 
@@ -1304,6 +1353,7 @@ function viewDeckFromDetail() {
 function closeDetail(e) {
   if (!e || e.target === document.getElementById('mobileDetail')) {
     document.getElementById('mobileDetail').classList.add('hidden');
+    detailHistory.length = 0;
   }
 }
 
@@ -2187,7 +2237,7 @@ function loadRecipe(recipeId) {
   }
   renderDeckBadge();
   updateDeckTitle(deck);
-  document.getElementById('mobileDetail').classList.add('hidden');
+  closeDetail();
   openDeckPanel();
   document.getElementById('deckHeading').focus();
   showToast('デッキをコピーしました。カードを追加・削除して編集できます');

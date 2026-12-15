@@ -80,7 +80,13 @@ async function renderCardCoAdoption(cardId) {
                     candidate_card_id: card.cardId,
                 });
             }
-            link.addEventListener('click', reportClick);
+            link.addEventListener('click', event => {
+                reportClick();
+                if (!event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey &&
+                    !event.shiftKey && !event.altKey && window.openRelatedCard?.(card.cardId)) {
+                    event.preventDefault();
+                }
+            });
             link.addEventListener('auxclick', event => {
                 if (event.button === 1) reportClick();
             });

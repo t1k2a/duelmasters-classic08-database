@@ -260,7 +260,7 @@ try {
   await page.evaluate((id) => selectCard(id), targetId);
   await page.waitForTimeout(200);
   const relatedSection = await page.locator('#detailBody').getByText('関連カード').count();
-  const relatedCells = await page.locator('#detailBody .grid.grid-cols-3 > div').count();
+  const relatedCells = await page.locator('#detailBody button[data-card-id]').count();
   rec(9, '関連カード 同種族最大6件', relatedSection > 0 && relatedCells > 0 && relatedCells <= 6,
     `section=${relatedSection}, cells=${relatedCells} (<=6)`);
 } catch (e) { rec(9, '関連カード 同種族最大6件', false, 'EXC: ' + e.message); }
@@ -269,7 +269,7 @@ try {
 try {
   const beforeName = await page.locator('#detailName').textContent();
   const backHiddenBefore = await page.locator('#backToDeckBtn').evaluate(el => el.classList.contains('hidden'));
-  await page.locator('#detailBody .grid.grid-cols-3 > div').first().click();
+  await page.locator('#detailBody button[data-card-id]').first().click();
   await page.waitForTimeout(200);
   const afterName = await page.locator('#detailName').textContent();
   const backHiddenAfter = await page.locator('#backToDeckBtn').evaluate(el => el.classList.contains('hidden'));
