@@ -207,6 +207,7 @@ test('モックを明示しカード名・店舗名・期間のMarkdown構造を
   assert.match(report, /シミュレーション \/ テストデータ/);
   assert.match(report, /実績の判断には使用できません/);
   assert.match(report, /旧カード個別ページのPV履歴/);
+  assert.match(report, /直近30日間のPV上位50ページのうち、旧カード個別ページを最大10件掲載/);
   assert.match(report, /現在のカード詳細モーダルの閲覧は `view_card_detail` イベントの合計/);
   assert.doesNotMatch(report, /unsafe\|cell|\n# heading|<script>/);
   assert.ok(report.includes(escapeMarkdownReportText(external)));

@@ -27,6 +27,7 @@ function harness(query: string, consent?: string) {
     catalog2009Ready: true, refreshCatalogFilters() {},
     mobileCivFilter: new Set(['光', '水', '闇', '火', '自然']), INITIAL_SORT: { key: 'cost' },
     debounceTimer: null, urlTimer: null, renderList() {}, selectCard() {},
+    cardById: (id: string) => id === 'dm01-001' ? { id } : null,
     setTimeout: (fn: () => void) => { const id = timers.size + 1; timers.set(id, fn); return id; },
     clearTimeout: (id: number) => timers.delete(id),
     sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },

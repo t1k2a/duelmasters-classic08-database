@@ -94,6 +94,14 @@ try {
   await page.locator('#detailBody').getByText(label, { exact: true }).waitFor()
   assert.equal(await page.locator('#include2009').isChecked(), false)
 
+  await page.route('**/data/cards-2009.json', route => route.fulfill({ status: 503 }), { times: 1 })
+  await page.goto(base + '/?id=' + id)
+  await page.locator('#sharedCardStatus').filter({ hasText: '2009年追加カードのデータを読み込めない' }).waitFor()
+  assert.equal(await page.locator('#mobileDetail').isVisible(), false)
+  await page.getByRole('button', { name: 'ページを再読み込み' }).click()
+  await page.locator('#detailBody').getByText(label, { exact: true }).waitFor()
+  assert.equal(await page.locator('#sharedCardNotice').isVisible(), false)
+
   await page.goto(base + '/')
   const saved = await page.evaluate(() => localStorage.getItem('dm_deck'))
   await page.locator('#deckFab').click()
