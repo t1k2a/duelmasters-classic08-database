@@ -128,7 +128,7 @@ try {
   }
   assert.equal(indexed.has(`${prefix}recipe/`), false);
   assert.equal([...indexed].filter(path => /\/recipe\/rcp-\d+\/$/.test(path)).length, retained.length);
-  for (const path of [`recipe/${id}/`, 'recipe/meta-1/', `card/${entries[0].id}/`]) {
+  for (const path of [`recipe/${id}/`, 'recipe/meta-1/']) {
     const response = await fetch(base + path);
     assert.equal(response.status, 200);
     const html = await response.text();
@@ -138,6 +138,7 @@ try {
     assert(indexed.has(prefix + path));
     if (path === `recipe/${id}/`) assert(html.includes(recipe.name));
   }
+  assert.equal((await fetch(base + `card/${entries[0].id}/`)).status, 404);
   const withoutSlash = await fetch(`${legacy}?${utm}`, { redirect: 'manual' });
   assert.equal(withoutSlash.status, 301);
   assert.equal(withoutSlash.headers.get('location'), `${prefix}recipe/${id}/?${utm}`);

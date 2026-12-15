@@ -80,7 +80,7 @@ function renderRules(page: GrowthPage, context: GrowthRenderContext): string {
   const depth = context.analyticsDepth
   const pools = `<section><h2>カード範囲を確認する</h2><dl><dt>クラシック05の参考範囲</dt><dd>${escapeHtml(classic05Pool)}</dd><dt>クラシック08</dt><dd>${escapeHtml(classic08Pool)}</dd></dl><p>このサイトで検索できるカードは${cardCount.toLocaleString('ja-JP')}件です。収録件数は、そのまま大会で使用できるカードの総数を示すものではありません。</p><p><a href="${depth}?c05=1">クラシック05の参考絞り込みでカードを探す</a></p></section>`
   const entry = (card: { id: string | null; name: string }): string => card.id && context.cardsById.has(card.id)
-    ? `<a href="${depth}card/${encodeURIComponent(card.id)}/">${escapeHtml(card.name)}</a>` : escapeHtml(card.name)
+    ? `<a href="${depth}?id=${encodeURIComponent(card.id)}">${escapeHtml(card.name)}</a>` : escapeHtml(card.name)
   const categories = [
     { title: '使用禁止', cards: restrictions.banned },
     { title: '各1枚まで', cards: restrictions.restricted },
@@ -132,7 +132,7 @@ export function renderGrowthPage(page: GrowthPage, context: GrowthRenderContext)
 
   const relatedCards = page.relatedCardIds.flatMap(cardId => {
     const card = context.cardsById.get(cardId)
-    return card ? [`<li><a href="${depth}card/${encodeURIComponent(card.id)}/">${escapeHtml(card.name)}</a></li>`] : []
+    return card ? [`<li><a href="${depth}?id=${encodeURIComponent(card.id)}">${escapeHtml(card.name)}</a></li>`] : []
   }).join('\n        ')
   const relatedPages = (page.relatedGuideSlugs ?? []).flatMap(slug => {
     const related = context.allPages.find(item => item.slug === slug)
@@ -146,7 +146,7 @@ export function renderGrowthPage(page: GrowthPage, context: GrowthRenderContext)
       <p><a href="${depth}recipe/?id=${encodeURIComponent(recipe.id)}&amp;utm_source=site&amp;utm_medium=guide&amp;utm_campaign=organic_growth">レシピ詳細を見る</a></p>
       <ul class="recipe-list">${recipe.cards.map(item => {
         const card = context.cardsById.get(item.id)
-        return `<li>${card ? `<a href="${depth}card/${encodeURIComponent(item.id)}/">${escapeHtml(card.name)}</a>` : escapeHtml(item.id)} × ${item.count}</li>`
+        return `<li>${card ? `<a href="${depth}?id=${encodeURIComponent(item.id)}">${escapeHtml(card.name)}</a>` : escapeHtml(item.id)} × ${item.count}</li>`
       }).join('')}</ul>
     </section>` : ''
 

@@ -1261,7 +1261,9 @@ function selectCard(id, fromDeck = false) {
 }
 
 async function copyCardURL() {
-  const url = new URL(`./card/${encodeURIComponent(selectedCard)}/`, location.href).href;
+  const shareUrl = new URL('./', location.href);
+  shareUrl.searchParams.set('id', selectedCard);
+  const url = shareUrl.href;
   const status = document.getElementById('detailShareStatus');
   const input = document.getElementById('detailShareURL');
   let copied = false;
@@ -1399,7 +1401,7 @@ function applyURLParams() {
       if (shouldBeOn !== isOn) toggleMobileCiv(btn, civ);
     });
   }
-  // ?id=xxx で開かれた場合は該当カード詳細を開く（静的OGPページからのリダイレクト先）
+  // 共有リンクやガイドから開いた場合は、カード検索の上に詳細を表示する。
   if (params.has('id')) selectCard(params.get('id'));
 }
 

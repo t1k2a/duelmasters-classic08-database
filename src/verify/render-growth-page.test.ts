@@ -75,7 +75,7 @@ test('deck-guideだけにJS不要のコピー編集CTAを出す', () => {
 
 test('関連カード、関連ガイド、ハブへの文脈リンクを生成する', () => {
   const html = renderGrowthPage(guide, context)
-  assert.match(html, /href="\.\.\/\.\.\/card\/card-1\/"/)
+  assert.match(html, /href="\.\.\/\.\.\/\?id=card-1"/)
   assert.match(html, />関連カード<\/a>/)
   assert.match(html, /href="\.\.\/\.\.\/deck-guide\/deck\/"/)
   assert.match(html, /href="\.\.\/\.\.\/guides\/"/)
@@ -130,6 +130,6 @@ test('制限資料のカード名を安全に表示し、未収録カードへ�
   assert.match(html, /お助けカード（以下から合計1枚まで）/)
   assert.match(html, /同時投入禁止：1組/)
   assert.match(html, /&lt;script&gt;未収録&lt;\/script&gt;/)
-  assert.doesNotMatch(html, /<script>未収録|card\/null/)
+  assert.doesNotMatch(html, /<script>未収録|\?id=null/)
   assert.match(html, /href="\.\.\/\.\.\/regulations.html"/)
 })

@@ -129,7 +129,7 @@ try {
             }
           }
         });
-        await check('card detail and generated pages link to the selected card in all shops', async () => {
+        await check('card detail and generated recipe pages link to the correct items in shops', async () => {
           const fixture = await page.evaluate(() => CARDS.find(card => card.name === '凶戦士ブレイズ・クロー'));
           assert.ok(fixture);
           await page.locator('#textSearch').fill(fixture.name);
@@ -156,9 +156,6 @@ try {
           };
           await verifyLinks(page.locator('#mobileDetail'));
           await page.screenshot({ path: path.join(artifacts, `${name}-shop-links.png`) });
-          await page.goto(`${base}/card/${fixture.id}/`);
-          assert.equal(await page.locator('script[src="../../js/shop-links.js"]').count(), 1);
-          await verifyLinks(page);
           const staticPage = await context.newPage();
           // Recipe pages intentionally redirect ordinary visitors into the SPA.
           // Exercise their generated fallback body using the existing crawler branch.
@@ -180,7 +177,7 @@ try {
           await page.goto(`${project}/index.html?utm_source=qa&include2009=1#test`);
           await ready();
           const cards = await page.evaluate(() => [
-            CARDS.find(card => card.name === '凶戦士ブレイズ・クロー'),
+            CARDS.find(card => card.name === 'ボルメテウス・ホワイト・ドラゴン'),
             CARDS.find(card => card.pool === '2009'),
           ].map(({ id, name }) => ({ id, name })));
           const modal = page.locator('#mobileDetail');
@@ -193,15 +190,25 @@ try {
             await button.press('Enter');
             await modal.getByText('カード詳細のURLをコピーしました', { exact: true }).waitFor();
             const url = await page.evaluate(() => window.__qaCopied.at(-1));
-            assert.equal(url, `${project}/card/${card.id}/`);
+            assert.equal(url, `${project}/?id=${encodeURIComponent(card.id)}`);
             assert.equal(await field.isVisible(), false);
 
             const recipient = await context.newPage();
             try {
+              const imageURL = `https://dm.takaratomy.co.jp/wp-content/card/cardimage/${card.id}.jpg`;
+              await recipient.route(imageURL, route => route.fulfill({ path: path.join(root, 'icons/icon-192.png') }));
               const response = await recipient.goto(url);
               assert.equal(response.status(), 200);
-              assert.ok((await recipient.title()).includes(card.name));
-              assert.equal(new URL(await recipient.locator('meta[property="og:url"]').getAttribute('content')).pathname, new URL(url).pathname);
+              const recipientModal = recipient.locator('#mobileDetail');
+              const image = recipientModal.getByRole('img', { name: card.name, exact: true });
+              await image.waitFor({ state: 'visible' });
+              assert.ok((await recipientModal.locator('#detailName').textContent()).includes(card.name));
+              assert.equal(await image.getAttribute('src'), imageURL);
+              await recipientModal.getByRole('button', { name: /デッキに追加/ }).waitFor({ state: 'visible' });
+              await recipientModal.getByRole('button', { name: '共有リンクをコピー' }).waitFor({ state: 'visible' });
+              await recipientModal.locator('button[onclick="closeDetail()"]').click();
+              await recipientModal.waitFor({ state: 'hidden' });
+              await recipient.locator('#textSearch').waitFor({ state: 'visible' });
             } finally {
               await recipient.close();
             }
@@ -216,7 +223,7 @@ try {
           await button.click();
           await field.waitFor({ state: 'visible' });
           assert.equal(await status.textContent(), 'URLを選択して手動でコピーしてください');
-          assert.equal(await field.inputValue(), `${project}/card/${last.id}/`);
+          assert.equal(await field.inputValue(), `${project}/?id=${encodeURIComponent(last.id)}`);
           assert.deepEqual(await field.evaluate(el => [
             el.readOnly, document.activeElement === el, el.selectionStart, el.selectionEnd,
           ]), [true, true, 0, (await field.inputValue()).length]);

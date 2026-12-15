@@ -79,16 +79,17 @@ try {
 
   for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 }]) {
     await page.setViewportSize(viewport)
-    await page.goto(base + `/card/${id}/`)
-    await page.getByRole('heading', { name }).waitFor()
-    await page.getByText(label, { exact: true }).waitFor()
+    await page.goto(base + `/?id=${id}`)
+    await page.locator('#mobileDetail').getByRole('heading', { name }).waitFor()
+    await page.locator('#detailBody').getByText(label, { exact: true }).waitFor()
     await page.reload()
     await page.getByText(/対戦相手やイベント主催者/).waitFor()
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   }
-  await page.goto(base + '/card/dm14-040/')
-  assert.equal(await page.getByText(label, { exact: true }).count(), 0)
-  await page.getByText('DM-32', { exact: true }).waitFor()
+  await page.goto(base + '/?id=dm14-040')
+  const detail = page.locator('#detailBody')
+  await detail.getByText(/^DM-32 /).waitFor()
+  assert.equal(await detail.getByText(label, { exact: true }).count(), 0)
   await page.goto(base + '/?id=' + id)
   await page.locator('#detailBody').getByText(label, { exact: true }).waitFor()
   assert.equal(await page.locator('#include2009').isChecked(), false)

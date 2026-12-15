@@ -210,7 +210,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 個別カード/レシピページ（./card/, ./recipe/）は事前キャッシュしないパススルー。
+  // 個別レシピページ（./recipe/）は事前キャッシュしないパススルー。
   // ただしオフライン時のナビゲーションは SPA シェルにフォールバックさせる。
   if (request.mode === 'navigate') {
     event.respondWith(

@@ -34,7 +34,7 @@ test('links refresh after SPA redraw without changing analytics or safe-link att
   assert.equal(link.target, '_blank'); assert.equal(link.rel, 'noopener noreferrer'); assert.equal(link.onclick, 'existing analytics');
 });
 test('HTML templates have stable runtime references without shop search endpoints', () => {
-  for (const path of ['../../public/index.html', '../../scripts/build-card-pages.ts']) {
+  for (const path of ['../../public/index.html', '../../scripts/build-static-pages.ts']) {
     const source = fs.readFileSync(new URL(path, import.meta.url), 'utf8');
     assert.match(source, /js\/shop-links\.js/);
     assert.doesNotMatch(source, /https:\/\/(?:www\.suruga-ya\.jp\/search|jp\.mercari\.com\/search|www\.ka-nabell\.com\/\?act=sell_search)/);
