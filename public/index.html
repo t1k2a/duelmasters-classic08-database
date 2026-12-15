@@ -1167,6 +1167,13 @@ function detailHTML(c) {
         <p id="detailDeckProgress" role="status" aria-live="polite" aria-atomic="true" class="text-gray-600">${detailDeckProgressText(c.id)}</p>
         <button type="button" onclick="viewDeckFromDetail()" class="text-indigo-600 underline font-medium">デッキを見る</button>
       </div>
+      <div>
+        <button type="button" onclick="copyCardURL()"
+          class="w-full rounded-lg border border-indigo-300 bg-white py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50 dark:border-indigo-600 dark:bg-slate-900 dark:text-indigo-200 dark:hover:bg-slate-800">共有リンクをコピー</button>
+        <p id="detailShareStatus" role="status" class="text-sm text-gray-600 dark:text-slate-300"></p>
+        <input id="detailShareURL" type="url" aria-label="カード詳細の共有リンク" readonly hidden
+          class="mt-1 w-full rounded-lg border border-gray-300 bg-white p-2 text-base text-gray-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100">
+      </div>
       ${c.pool === '2009' ? '' : `<div id="detailRecipeButton">
         <button type="button" onclick="showRecipes(this)"
           class="w-full bg-white border border-indigo-300 text-indigo-700 hover:bg-indigo-50 text-sm rounded-lg py-2 font-medium">関連デッキを見る</button>
@@ -1250,6 +1257,26 @@ function selectCard(id, fromDeck = false) {
   window.renderCardCoAdoption?.(c.id);
   if (window.trackGrowthEvent) {
     window.trackGrowthEvent('view_card_detail', { card_id: c.id });
+  }
+}
+
+async function copyCardURL() {
+  const url = new URL(`./card/${encodeURIComponent(selectedCard)}/`, location.href).href;
+  const status = document.getElementById('detailShareStatus');
+  const input = document.getElementById('detailShareURL');
+  let copied = false;
+  try {
+    await navigator.clipboard.writeText(url);
+    copied = true;
+  } catch {}
+
+  if (!input.isConnected || document.getElementById('mobileDetail').classList.contains('hidden')) return;
+  status.textContent = copied ? 'カード詳細のURLをコピーしました' : 'URLを選択して手動でコピーしてください';
+  input.hidden = copied;
+  if (!copied) {
+    input.value = url;
+    input.focus();
+    input.select();
   }
 }
 
