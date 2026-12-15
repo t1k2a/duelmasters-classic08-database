@@ -11,7 +11,7 @@
 ## 主な機能
 
 - **カード検索** — 2,251種類（2026-10-03確認）を文明（光/水/闇/火/自然）・種類・コスト・種族・パック・パワー・レアリティ・特殊能力で絞り込み。名前/テキストのインクリメンタル検索とハイライト対応。リスト/グリッドの表示切替。
-- **カード詳細** — 個別URL（`/card/dm01-001/`）でカードごとのページを持ち、SEO・SNS共有に対応。殿堂レギュレーション（殿堂🏅 / プレミアム殿堂🚫）バッジを表示。
+- **カード詳細** — 共有リンク（`/?id=dm01-001`）を開くと、検索画面上のモーダルにカード画像や詳細を表示。
 - **デッキビルダー** — カードを選んで40枚デッキを組み立て。
 - **デッキレシピ推薦** — カード詳細から、そのカードを採用している実戦レシピを推薦表示。関連カードも提示。
 - **メタデッキTier表** — クラシック08環境の主要メタデッキ（ボルメテウスコントロール / 天門 / サバキストライク / 除去サファイア / ネクラコントロール）を解説。
@@ -41,7 +41,7 @@ npm run serve
 
 `data/raw/` がない環境で、追跡済み `public/cards.json` を使って全ページ生成を検証する場合は、`BUILD_REUSE_CARDS_JSON=true npm run build` を実行できます。この明示モードでは既存カタログの形式を検証し、`cards.json` を書き換えず再利用します。raw HTMLは存在しても読み込まないため、再取り込みやカード収録の完全性の検証にはなりません。不正・空・欠損カタログでは失敗します。通常の `npm run build` は従来どおり完全な `data/raw/` が必要です。ビルドはその他の `public/` 生成物を更新するため、検証用コピーでの実行を推奨します。
 
-> 📝 静的ページ（`public/card/`・`public/recipe/`）と `sitemap.xml` は CI ではビルドされません。データ更新時は `npm run build:card-pages` でローカル生成し、`public/` ごとコミットしてください。
+> 📝 静的レシピページ（`public/recipe/`）と `sitemap.xml` は CI ではビルドされません。データ更新時は `npm run build:static-pages` でローカル生成し、`public/` ごとコミットしてください。
 
 ## 本人用 GA4 レポート
 
@@ -56,20 +56,20 @@ GA4 レポートは本人の端末でのみ生成し、Git 除外済みの `.pri
 |---|---|
 | スクレイピング | TypeScript / Playwright / Cheerio |
 | データ整形・永続化 | Prisma / PostgreSQL（Docker Compose）|
-| ビルド | tsx（`scripts/build-json.ts`・`scripts/build-card-pages.ts`）|
+| ビルド | tsx（`scripts/build-json.ts`・`scripts/build-static-pages.ts`）|
 | フロントエンド | 静的HTML + Tailwind CSS（CDN）+ バニラJS |
 | 配信 | GitHub Pages（`public/`）|
 | E2E / 検証 | Playwright（`scripts/e2e.mjs`・`npm run test:e2e`）|
 
 ```
 スクレイピング (src/scraper) → DB/JSON整形 (Prisma, scripts/build-json.ts)
-   → 静的ページ生成 (scripts/build-card-pages.ts) → public/ → GitHub Pages
+   → 静的ページ生成 (scripts/build-static-pages.ts) → public/ → GitHub Pages
 ```
 
 ### 主なディレクトリ
 
 ```
-public/        配信される静的サイト（index.html / meta.html / card/ / *.json）
+public/        配信される静的サイト（index.html / meta.html / recipe/ / *.json）
 src/scraper/   カード・デッキレシピのスクレイパー
 src/api/       検索API・CLI（ローカル開発用）
 scripts/       JSON/カードページのビルド、E2E、OGP・スクショ生成

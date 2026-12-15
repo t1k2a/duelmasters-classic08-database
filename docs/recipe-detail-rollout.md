@@ -31,4 +31,4 @@ Chromiumで毎回新規コンテキストを作り、キャッシュなし、遅
 
 ### ロールバック
 
-代表レシピのブラウザ転送だけ戻す場合は、`scripts/build-card-pages.ts` の `commonDetail` 指定を外し、`npm run build:card-pages` で静的ページとsitemapを再生成して公開する。共通URLの発行後は `public/recipe/index.html` と配信時の `build:recipe-details` を維持する。新規レシピの個別HTMLも復旧する場合は、該当IDを保持台帳に追加して再ビルドし、公開物に旧パスとsitemapエントリが含まれることを確認する。
+代表レシピのブラウザ転送だけ戻す場合は、`scripts/build-static-pages.ts` の `commonDetail` 指定を外し、`npm run build:static-pages` で静的ページとsitemapを再生成して公開する。共通URLの発行後は `public/recipe/index.html` と配信時の `build:recipe-details` を維持する。新規レシピの個別HTMLも復旧する場合は、該当IDを保持台帳に追加して再ビルドし、公開物に旧パスとsitemapエントリが含まれることを確認する。

@@ -188,6 +188,8 @@ test('hubと8本を決定的に生成する', async () => {
     assert.ok(restrictionsHtml.includes(restrictions.banned[0].name))
     assert.ok(restrictionsHtml.includes(`各1枚まで：${restrictions.restricted.length}種`))
     assert.ok(restrictionsHtml.includes('href="../../regulations.html"'))
+    assert.ok(restrictionsHtml.includes('href="../../?id=dm10-009"'))
+    assert.ok(!restrictionsHtml.includes('href="../../card/'))
   } finally {
     await rm(out, { recursive: true, force: true })
   }

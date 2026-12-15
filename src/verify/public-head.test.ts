@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 
 import { load } from 'cheerio'
@@ -21,7 +21,6 @@ const pages = [
   'guides/',
   'guide/classic08-getting-started/',
   'deck-guide/bolmeteus-control/',
-  'card/dm01-001/',
   'recipe/rcp-0001/',
   'recipe/meta-1/',
 ]
@@ -73,9 +72,8 @@ for (const page of ['meta.html', 'regulations.html']) {
   })
 }
 
-test('card sharing still uses the individual card image', () => {
-  const head = readHead('card/dm01-001/index.html')
-  const image = 'https://dm.takaratomy.co.jp/wp-content/card/cardimage/dm01-001.jpg'
-  assert.equal(head.find('meta[property="og:image"]').attr('content'), image)
-  assert.equal(head.find('meta[name="twitter:image"]').attr('content'), image)
+test('card detail URLs are absent from the static site and sitemap', () => {
+  assert.equal(existsSync(new URL('card/', publicDir)), false)
+  const sitemap = readFileSync(new URL('sitemap.xml', publicDir), 'utf8')
+  assert.ok(!sitemap.includes(`<loc>${site.href}card/`))
 })

@@ -249,7 +249,6 @@ function formatDuration(seconds: number): string {
 
 export function generateActionStrategy(data: AnalyticsSummary): string {
   const topSource = [...data.trafficSources].sort((a, b) => b.users - a.users)[0];
-  const topPvCard = [...data.popularCards].sort((a, b) => b.pv - a.pv)[0];
   const totalBuyActions = data.buyClicksTotal + data.deckBuyEvents;
   const perUser = (count: number) => data.totalUsers > 0
     ? `${(count / data.totalUsers).toFixed(3)} 回/人` : '算出不可（分母0）';
@@ -309,9 +308,9 @@ ${topSource ? `取得行内でユーザー数が最多の流入元: ${text(topSo
 
 ## 3. カード閲覧とクリック内訳
 
-### カード閲覧
+### 旧カード個別ページのPV履歴
 
-取得したPV上位50ページ中のカードページです。全カードの順位・シェアを保証しません。
+直近30日間のPV上位50ページのうち、旧カード個別ページを最大10件掲載します。現在のカード詳細モーダルの閲覧は \`view_card_detail\` イベントの合計で確認できます。
 
 | カード名 | PV |
 | :--- | ---: |
@@ -329,7 +328,6 @@ ${shopBreakdown}
 
 以下は観測から検討する候補です。このスクリプトは投稿・キュー投入・サイト変更を実行しません。購買動機や施策効果は未検証です。
 
-- ${topPvCard ? `観測: 取得カード行内で《${text(topPvCard.name)}》のPVが最多（${topPvCard.pv.toLocaleString()}）。仮説: 関連デッキ解説への導線が回遊に役立つ可能性があります。検証: 対象ページのCTAイベントを定義し、変更前後で比較する。` : 'カード閲覧データがないため、特定カードを対象とする施策は保留し、計測状態を確認する。'}
 - 観測: デッキ購入リンククリック ${data.deckBuyEvents.toLocaleString()} 回、共有 ${data.deckShareEvents.toLocaleString()} 回。仮説: デッキ完成後の導線を改善できる可能性があります。検証: 計測状態と操作の到達経路を確認し、同一期間の比較を設計する。0件だけで導線の不調とは判断しない。
 - 観測: 直近7日のオーガニック検索ユーザー ${data.growth.last7Days.organicUsers.toLocaleString()} 人。仮説: ガイドへの入口を改善できる可能性があります。検証: 検索流入の対象ページとガイド入口セッションを確認し、比較期間を定める。
 
@@ -454,7 +452,7 @@ export async function fetchRealAnalytics(
     };
   });
 
-  // 3. 人気カードPVの取得（/card/dmXX-XXX ページパス）
+  // 3. 廃止前のカード個別ページのPV履歴を取得
   const [pagesRes] = await client.runReport({
     property: `properties/${propertyId}`,
     dateRanges: [{ startDate: '30daysAgo', endDate: 'yesterday' }],

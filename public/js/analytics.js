@@ -1,8 +1,8 @@
 /**
  * Google Analytics 4 + 同意バナー（共通スニペット）。
  *
- * SPA(public/index.html) と、scripts/build-card-pages.ts が生成する
- * カード/レシピ個別ページの両方から読み込まれる。
+ * SPA(public/index.html) と、scripts/build-static-pages.ts が生成する
+ * レシピの静的ページから読み込まれる。
  *
  * 方針:
  *   - 測定IDはソースに直書きしない。ビルド時に env(GA_MEASUREMENT_ID) から生成される

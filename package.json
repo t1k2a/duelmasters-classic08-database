@@ -4,11 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsx scripts/build-analytics-config.ts && tsx scripts/build-json.ts && tsx scripts/annotate-recipe-pool.ts && npm run build:card-co-adoption && tsx scripts/build-meta-decks.ts && tsx scripts/build-restrictions.ts && tsx scripts/build-deck-legality-js.ts && tsx scripts/copy-vendor-assets.ts && tsx scripts/build-growth-pages.ts && npm run build:css && tsx scripts/build-card-pages.ts && npm run build:recipe-details",
+    "build": "tsx scripts/build-analytics-config.ts && tsx scripts/build-json.ts && tsx scripts/annotate-recipe-pool.ts && npm run build:card-co-adoption && tsx scripts/build-meta-decks.ts && tsx scripts/build-restrictions.ts && tsx scripts/build-deck-legality-js.ts && tsx scripts/copy-vendor-assets.ts && tsx scripts/build-growth-pages.ts && npm run build:css && tsx scripts/build-static-pages.ts && npm run build:recipe-details",
     "build:recipe-details": "tsx scripts/build-recipe-details.ts",
     "build:analytics-config": "tsx scripts/build-analytics-config.ts",
     "build:css": "tailwindcss -i scripts/tailwind-input.css -o public/css/tailwind.css --minify",
-    "build:card-pages": "tsx scripts/build-card-pages.ts",
+    "build:static-pages": "tsx scripts/build-static-pages.ts",
     "build:growth-pages": "tsx scripts/build-growth-pages.ts",
     "build:vendor": "tsx scripts/copy-vendor-assets.ts",
     "build:recipe-pool": "tsx scripts/annotate-recipe-pool.ts",
