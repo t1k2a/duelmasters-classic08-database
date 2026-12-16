@@ -129,6 +129,47 @@ try {
             }
           }
         });
+        await check('modal back steps through related cards and returns to the deck of origin', async () => {
+          const rootId = 'dm06-s08';
+          await page.waitForFunction(() => isRestrictionsReady());
+          await page.evaluate(id => { addToDeck(id); openDeckPanel(); }, rootId);
+          try {
+            await page.locator('#deckPanel').getByText('ボルメテウス・ホワイト・ドラゴン', { exact: true }).click();
+            const detail = page.locator('#mobileDetail');
+            const back = detail.getByRole('button', { name: '← 戻る', exact: true });
+            const deckBack = detail.getByRole('button', { name: '← デッキ', exact: true });
+            const related = detail.locator('button[data-card-id]');
+            const scroll = detail.locator('#detailScroll');
+            assert.ok(await deckBack.isVisible());
+            assert.equal(await back.isVisible(), false);
+            await related.first().scrollIntoViewIfNeeded();
+            const firstScroll = await scroll.evaluate(el => el.scrollTop);
+            const nextId = await related.first().getAttribute('data-card-id');
+            await related.first().press('Enter');
+            assert.equal(await page.evaluate(() => selectedCard), nextId);
+            assert.equal(await scroll.evaluate(el => el.scrollTop), 0);
+            assert.ok(await back.isVisible());
+            await detail.getByRole('button', { name: '関連デッキを見る', exact: true }).click();
+            await detail.getByRole('heading', { name: '📋 デッキレシピ' }).waitFor();
+            await detail.getByRole('button', { name: '← カードに戻る', exact: true }).click();
+            assert.equal(await page.evaluate(() => selectedCard), nextId);
+            const position = await back.boundingBox();
+            await related.first().scrollIntoViewIfNeeded();
+            assert.equal((await back.boundingBox()).y, position.y);
+            await related.first().click();
+            await back.press('Enter');
+            assert.equal(await page.evaluate(() => selectedCard), nextId);
+            await back.click();
+            assert.equal(await page.evaluate(() => selectedCard), rootId);
+            await page.waitForFunction(expected => document.getElementById('detailScroll').scrollTop === expected, firstScroll);
+            assert.equal(await page.evaluate(() => document.activeElement.id), 'detailName');
+            assert.equal(await back.isVisible(), false);
+            await deckBack.click();
+            await page.locator('#deckPanel').waitFor({ state: 'visible' });
+          } finally {
+            await page.evaluate(id => { closeDetail(); closeDeckPanel(); removeFromDeck(id); }, rootId);
+          }
+        });
         await check('card detail and generated recipe pages link to the correct items in shops', async () => {
           const fixture = await page.evaluate(() => CARDS.find(card => card.name === '凶戦士ブレイズ・クロー'));
           assert.ok(fixture);
