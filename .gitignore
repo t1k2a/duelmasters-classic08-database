@@ -28,6 +28,7 @@ docs/marketing/scripts/
 /.screenshots.json
 .superpowers/
 .worktrees/
+/AGENTS.md
 
 # Private local GA4 output (never publish or force-add)
 /.private-reports/
