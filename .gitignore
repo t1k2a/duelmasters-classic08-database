@@ -32,3 +32,12 @@ docs/marketing/scripts/
 
 # Private local GA4 output (never publish or force-add)
 /.private-reports/
+
+# Python
+/.venv/
+__pycache__/
+*.py[cod]
+
+# RAG
+/data/rag/*.db
+/data/rag/*.db-*
