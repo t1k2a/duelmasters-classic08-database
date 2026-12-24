@@ -2,40 +2,63 @@ import unittest
 from rag.printings import (
     CardPrinting,
     load_printings,
-    parse_card_printing,
+    flatten_printings,
     find_by_printing_id,
     has_duplicate_printing_ids,
-    find_missing_card_ids,
     has_missing_required_fields,
     find_printings_without_text,
     validate_printings
 )
 from rag.models import Card, Printing
 from unittest.mock import patch
-from json import JSONDecodeError
+from json import JSONDecodeError, dumps
 from dataclasses import replace
 
 class LoadPrintingTest(unittest.TestCase):
-    def test_load_printings(self) -> None:
-        """[UT-15] JSONファイルから収録版一覧を取得できることを確認する"""
-        raw_json = '[{"printingId": "dm04-s03", "name": "悪魔神バロム"}]'
-        expected = [
-            {
-                "printingId": "dm04-s03",
-                "name": "悪魔神バロム"
-            }
-        ]
+    def setUp(self) -> None:
+        self.printing: dict[str, str | None] = {
+            "printingId": "dmc44-009",
+            "setCode": "DMC-44",
+            "cardNumber": "9/36",
+            "text": "再録版の効果",
+            "rarity": "SR",
+        }
+        self.card = {
+            "id": "dm22-s03",
+            "name": "黒神龍グールジェネレイド",
+            "cardType": "クリーチャー",
+            "cost": 7,
+            "power": 6000,
+            "civilizations": ["闇"],
+            "races": ["ドラゴン・ゾンビ"],
+            "rarity": "SR",
+            "text": "代表版の効果",
+            "printings": [
+                self.printing,
+                {
+                    "printingId": "dm22-s03",
+                    "setCode": "DM-22",
+                    "cardNumber": "S3/S5",
+                    "text": "代表版の効果",
+                    "rarity": "SR",
+                },
+            ],
+            "setsContaining": ["DMC-44", "DM-22"],
+        }
 
-        with patch("rag.printings.Path.read_text", return_value=raw_json):
+    def test_load_printings(self) -> None:
+        """[UT-15] cards.jsonを一度だけ読み込み、検証済みの収録版を返す"""
+        with patch("rag.models.Path.read_text", return_value=dumps([self.card])) as read:
             result = load_printings()
 
-        self.assertEqual(expected, result)
+        read.assert_called_once_with(encoding="utf-8")
+        self.assertEqual([p.printing_id for p in result], ["dmc44-009", "dm22-s03"])
 
     def test_load_printings_file_not_found(self) -> None:
         """[UT-16] JSONファイルが存在しない場合にFileNotFoundErrorが発生することを確認する"""
 
         with self.assertRaises(FileNotFoundError):
-            with patch("rag.printings.Path.read_text", side_effect=FileNotFoundError):
+            with patch("rag.models.Path.read_text", side_effect=FileNotFoundError):
                 load_printings()
 
     def test_load_printings_invalid_json(self) -> None:
@@ -44,60 +67,43 @@ class LoadPrintingTest(unittest.TestCase):
         raw_json = '[{"id": "dm04-s03", "name": "悪魔神バロム"}'
 
         with self.assertRaises(JSONDecodeError):
-            with patch("rag.printings.Path.read_text", return_value=raw_json):
+            with patch("rag.models.Path.read_text", return_value=raw_json):
                 load_printings()
 
-class ParseCardPrintingTest(unittest.TestCase):
-
-    def setUp(self) -> None:
-        text = (
-            "自分の、《黒神龍グールジェネレイド》以外のドラゴンが破壊された時、"
-            "このクリーチャーが自分の墓地にあれば、このクリーチャーをバトルゾーンに戻してもよい。\n"
-            "W・ブレイカー(このクリーチャーはシールドを２枚ブレイクする)"
-        )
-        self.raw_printing: dict[str, str | None] = {
-            "printingId": "dmc44-009",
-            "cardId": "dm22-s03",
-            "name": "黒神龍グールジェネレイド",
-            "setCode": "DMC-44",
-            "cardNumber": "9/36",
-            "text": text,
-            "rarity": "SR",
-        }
-        self.expected = CardPrinting(
+    def test_load_reprint(self) -> None:
+        """[UT-18] 親カードのID・名前と再録版の各属性を組み合わせる"""
+        expected = CardPrinting(
             printing_id="dmc44-009",
             card_id="dm22-s03",
             name="黒神龍グールジェネレイド",
             set_code="DMC-44",
             card_number="9/36",
-            text=text,
+            text="再録版の効果",
             rarity="SR",
         )
+        with patch("rag.printings.load_cards", return_value=[self.card]):
+            self.assertEqual(load_printings()[0], expected)
 
-    def test_parse_card_printing(self) -> None:
-        """[UT-18] 収録版データの全属性が正しくCardPrintingに変換されることを確認する"""
+    def test_preserve_none_text_and_rarity(self) -> None:
+        """[UT-19] 再録版のNoneを代表版の効果やレアリティで補完しない"""
+        self.printing["text"] = self.printing["rarity"] = None
+        with patch("rag.printings.load_cards", return_value=[self.card]):
+            with self.assertWarnsRegex(UserWarning, "1件"):
+                result = load_printings()
+        self.assertIsNone(result[0].text)
+        self.assertIsNone(result[0].rarity)
 
-        result = parse_card_printing(self.raw_printing)
+    def test_missing_printing_fields(self) -> None:
+        """[UT-20] 旧形式の収録版に追加項目が欠けている場合は読み込まない"""
+        for key in ("printingId", "text"):
+            with self.subTest(key=key):
+                printing = self.printing.copy()
+                del printing[key]
+                card = {**self.card, "printings": [printing]}
+                with patch("rag.printings.load_cards", return_value=[card]):
+                    with self.assertRaisesRegex(KeyError, key):
+                        load_printings()
 
-        self.assertEqual(self.expected, result)
-
-    def test_parse_card_printing_with_none_text_and_rarity(self) -> None:
-        """[UT-19] textとrarityがNoneの場合に、変換後も両方の値がNoneであることを確認する"""
-
-        self.raw_printing["text"] = self.raw_printing["rarity"] = None
-        result = parse_card_printing(self.raw_printing)
-
-        self.assertIsNone(result.text)
-        self.assertIsNone(result.rarity)
-
-
-    def test_missing_printing_id(self) -> None:
-        """[UT-20] 収録版データの辞書にprintingIdキーがない場合にKeyErrorが発生することを確認する"""
-
-        del self.raw_printing["printingId"]
-
-        with self.assertRaisesRegex(KeyError, "printingId"):
-            parse_card_printing(self.raw_printing)
 
 class FindByPrintingTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -236,7 +242,7 @@ class HasDuplicatePrintingIdsTest(unittest.TestCase):
 
         self.assertFalse(result)
 
-class FindMissingCardIdsTest(unittest.TestCase):
+class FlattenPrintingsTest(unittest.TestCase):
     def setUp(self) -> None:
         self.alcadeias_dm04 = CardPrinting(
             printing_id="dm04-001",
@@ -293,8 +299,10 @@ class FindMissingCardIdsTest(unittest.TestCase):
             rarity="VR",
             text=self.alcadeias_dm04.text,
             printings=[
-                Printing(set_code="DM-04", card_number="1/55", rarity="VR"),
-                Printing(set_code="DMC-37", card_number="7/26", rarity="VR"),
+                Printing(printing_id=self.alcadeias_dm04.printing_id, text=self.alcadeias_dm04.text,
+                         set_code="DM-04", card_number="1/55", rarity="VR"),
+                Printing(printing_id=self.alcadeias_dmc37.printing_id, text=self.alcadeias_dmc37.text,
+                         set_code="DMC-37", card_number="7/26", rarity="VR"),
             ],
             sets_containing=["DM-04", "DMC-37"],
         )
@@ -309,7 +317,8 @@ class FindMissingCardIdsTest(unittest.TestCase):
             rarity="C",
             text=self.faerie_life_dm06.text,
             printings=[
-                Printing(set_code="DM-06", card_number="110/110", rarity="C"),
+                Printing(printing_id=self.faerie_life_dm06.printing_id, text=self.faerie_life_dm06.text,
+                         set_code="DM-06", card_number="110/110", rarity="C"),
             ],
             sets_containing=["DM-06"],
         )
@@ -318,46 +327,47 @@ class FindMissingCardIdsTest(unittest.TestCase):
             self.faerie_life_card,
         ]
 
-    def test_all_card_ids_registered(self) -> None:
-        """[UT-28] すべてのカードIDがカード一覧に登録済みの場合に空集合が返されることを確認する"""
+    def test_flatten_multiple_cards(self) -> None:
+        """[UT-28] 各カードの全収録版を順番に取り出す"""
+        self.assertEqual(flatten_printings(self.cards), self.printings)
 
-        result = find_missing_card_ids(self.printings, self.cards)
-        expected = set()
-
-        self.assertEqual(expected, result)
-
-    def test_missing_card_ids_exist(self) -> None:
-        """[UT-29] カード一覧に未登録のカードIDがある場合に、そのIDの集合が返されることを確認する"""
-
-        # フェアリーライフだけが存在しない
-        result = find_missing_card_ids(self.printings, [self.alcadeias_card])
-        expected = {"dm06-110"}
-
-        self.assertEqual(expected, result)
+    def test_missing_printings(self) -> None:
+        """[UT-29] 収録版のないカードが混在する場合は対象IDを報告する"""
+        with self.assertRaisesRegex(ValueError, "dm06-110"):
+            flatten_printings([self.alcadeias_card, replace(self.faerie_life_card, printings=[])])
 
     def test_multiple_printings_of_same_card(self) -> None:
-        """[UT-30] 同じカードの異なる収録版が同一のcard_idに紐付いている場合に空集合が返されることを確認する"""
+        """[UT-30] 同じカードの別版は親IDを共有し、別々の効果を持つ"""
+        result = flatten_printings([self.alcadeias_card])
+        self.assertEqual(result, [self.alcadeias_dm04, self.alcadeias_dmc37])
 
-        result = find_missing_card_ids([self.alcadeias_dm04, self.alcadeias_dmc37], [self.alcadeias_card])
-        expected = set()
+    def test_same_set_different_numbers(self) -> None:
+        """[UT-31] 同一セット内の別番号を保持する"""
+        first = self.alcadeias_card.printings[0]
+        another = replace(first, printing_id="dm04-002", card_number="2/55")
+        card = replace(self.alcadeias_card, printings=[first, another])
+        self.assertEqual([p.card_number for p in flatten_printings([card])], ["1/55", "2/55"])
 
-        self.assertEqual(expected, result)
+    def test_duplicate_card_id(self) -> None:
+        """[UT-32] 同一の親IDが複数のカードに割り当てられている場合は拒否する"""
+        with self.assertRaisesRegex(ValueError, "重複"):
+            flatten_printings([self.alcadeias_card, replace(self.faerie_life_card, id=self.alcadeias_card.id)])
 
-    def test_find_missing_card_ids_with_empty_printings(self) -> None:
-        """[UT-31] 収録版一覧が空の場合に空集合が返されることを確認する"""
 
-        result = find_missing_card_ids([], self.cards)
-        expected = set()
+    def test_missing_parent_printing(self) -> None:
+        """[UT-51] 親カードのIDに一致する収録版がそのカードに含まれない場合は拒否する"""
+        card = replace(self.alcadeias_card, printings=self.alcadeias_card.printings[1:])
+        with self.assertRaisesRegex(ValueError, "カードIDに一致する収録版"):
+            flatten_printings([card])
 
-        self.assertEqual(expected, result)
+    def test_conflicting_parent_printing(self) -> None:
+        """[UT-52] 親カードと代表版の効果・レアリティの不一致を検出する"""
+        for field in ("text", "rarity"):
+            with self.subTest(field=field):
+                card = replace(self.alcadeias_card, **{field: None})
+                with self.assertRaisesRegex(ValueError, "代表版"):
+                    flatten_printings([card])
 
-    def test_find_missing_card_ids_with_empty_cards(self) -> None:
-        """[UT-32] カード一覧が空の場合に収録版が参照している全カードIDの集合が返されることを確認する"""
-
-        result = find_missing_card_ids(self.printings, [])
-        expected = {"dm04-001", "dm06-110"}
-
-        self.assertEqual(expected, result)
 
 class HasMissingRequiredFieldsTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -546,46 +556,10 @@ class ValidatePrintingsTest(unittest.TestCase):
             self.terror_pit_dm01,
         ]
 
-        self.blaze_card = Card(
-            id="dm01-100",
-            name="凶戦士ブレイズ・クロー",
-            card_type="クリーチャー",
-            cost=1,
-            power=1000,
-            civilizations=["火"],
-            races=["ドラゴノイド"],
-            rarity="C",
-            text=self.blaze_dm01.text,
-            printings=[
-                Printing(set_code="DM-01", card_number="100/110", rarity="C"),
-                Printing(set_code="DM-18", card_number="128/140", rarity="C"),
-            ],
-            sets_containing=["DM-01", "DM-18"],
-        )
-        self.terror_pit_card = Card(
-            id="dm01-027",
-            name="デーモン・ハンド",
-            card_type="呪文",
-            cost=6,
-            power=None,
-            civilizations=["闇"],
-            races=[],
-            rarity="R",
-            text=self.terror_pit_dm01.text,
-            printings=[
-                Printing(set_code="DM-01", card_number="27/110", rarity="R"),
-            ],
-            sets_containing=["DM-01"],
-        )
-        self.cards = [
-            self.blaze_card,
-            self.terror_pit_card,
-        ]
-
     def test_valid_printings(self) -> None:
         """[UT-42] すべての収録版データが正常な場合に例外なく終了することを確認する"""
 
-        result = validate_printings(self.printings, self.cards)
+        result = validate_printings(self.printings)
 
         self.assertIsNone(result)
 
@@ -593,13 +567,14 @@ class ValidatePrintingsTest(unittest.TestCase):
         """[UT-43] 収録版IDが重複している場合にValueErrorが発生することを確認する"""
 
         with self.assertRaisesRegex(ValueError, "重複"):
-            validate_printings([self.blaze_dm01, self.blaze_dm01], self.cards)
+            validate_printings([self.blaze_dm01, self.blaze_dm01])
 
-    def test_missing_card_ids_raises_value_error(self) -> None:
-        """[UT-44] カード一覧に未登録のカードIDが含まれている場合にValueErrorが発生することを確認する"""
-
-        with self.assertRaisesRegex(ValueError, "dm01-027"):
-            validate_printings(self.printings, [self.blaze_card])
+    def test_invalid_optional_fields(self) -> None:
+        """[UT-44] 効果とレアリティに文字列とNone以外の値が入っている場合は拒否する"""
+        for field in ("text", "rarity"):
+            with self.subTest(field=field):
+                with self.assertRaisesRegex(ValueError, "型が不正"):
+                    validate_printings([replace(self.blaze_dm01, **{field: 123})])
 
     def test_missing_required_fields_raises_value_error(self) -> None:
         """[UT-45] 収録版データの必須項目が欠損している場合にValueErrorが発生することを確認する"""
@@ -607,7 +582,7 @@ class ValidatePrintingsTest(unittest.TestCase):
         printing = replace(self.blaze_dm01, name="")
 
         with self.assertRaisesRegex(ValueError, "必須項目が欠損"):
-            validate_printings([printing], self.cards)
+            validate_printings([printing])
 
     def test_printings_without_text_warns(self) -> None:
         """[UT-46] 効果テキストが存在しない収録版がある場合にUserWarningが発生することを確認する"""
@@ -615,18 +590,29 @@ class ValidatePrintingsTest(unittest.TestCase):
         printing = replace(self.blaze_dm01, text=None)
 
         with self.assertWarnsRegex(UserWarning, "効果テキストが存在しない"):
-            validate_printings([printing], self.cards)
+            validate_printings([printing])
 
     def test_empty_printings_raises_value_error(self) -> None:
         """[UT-47] 収録版データが0件の場合にValueErrorが発生することを確認する"""
 
         with self.assertRaisesRegex(ValueError, "収録版データが1件も存在しません。"):
-            validate_printings([], self.cards)
+            validate_printings([])
 
-    def test_missing_required_fields_checked_before_missing_card_ids(self) -> None:
-        """[UT-48] card_idがNoneのデータと未登録カードIDが混在しても必須項目欠損のValueErrorが優先されることを確認する"""
-
-        invalid_printings = [replace(self.blaze_dm01, **{"card_id": None}), self.terror_pit_dm01]
-
+    def test_missing_card_id(self) -> None:
+        """[UT-48] 親カードのIDがNoneの場合は必須項目欠損として拒否する"""
+        invalid = replace(self.blaze_dm01, **{"card_id": None})
         with self.assertRaisesRegex(ValueError, "必須項目が欠損"):
-            validate_printings(invalid_printings, [self.blaze_card])
+            validate_printings([invalid, self.terror_pit_dm01])
+
+    def test_duplicate_set_and_number(self) -> None:
+        """[UT-49] 同一カードの同一収録枠に異なる収録版IDがある場合は拒否する"""
+        duplicate = replace(self.blaze_dm01, printing_id="dm01-999")
+        with self.assertRaisesRegex(ValueError, "セットと番号が重複"):
+            validate_printings([self.blaze_dm01, duplicate])
+
+    def test_duplicate_slot_across_cards(self) -> None:
+        """[UT-50] 異なるカードでも表記ゆれを除いた収録セットと番号の重複を拒否する"""
+        first = replace(self.blaze_dm01, card_number="S1/S5")
+        second = replace(self.terror_pit_dm01, set_code="dm01", card_number="s1/s5")
+        with self.assertRaisesRegex(ValueError, "セットと番号が重複"):
+            validate_printings([first, second])

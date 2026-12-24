@@ -41,6 +41,15 @@ npm run serve
 
 `data/raw/` がない環境で、追跡済み `public/cards.json` を使って全ページ生成を検証する場合は、`BUILD_REUSE_CARDS_JSON=true npm run build` を実行できます。この明示モードでは既存カタログの形式を検証し、`cards.json` を書き換えず再利用します。raw HTMLは存在しても読み込まないため、再取り込みやカード収録の完全性の検証にはなりません。不正・空・欠損カタログでは失敗します。通常の `npm run build` は従来どおり完全な `data/raw/` が必要です。ビルドはその他の `public/` 生成物を更新するため、検証用コピーでの実行を推奨します。
 
+### カードと収録版の更新
+
+サイトとPythonのRAGは `public/cards.json` を共有します。同名カードをまとめた親の `id` は既存のサイト用IDです。版を指定するときは `printings[]` の `printingId` で特定し、その版の `text` と `rarity` を使います。効果が `null` の版に親の効果は補いません。
+
+- 以前のキャッシュに公式の空ページが残っている場合は、初回に `npx tsx scripts/quarantine-empty-pages.ts` を実行します。既知の空ページだけをセット別に `data/raw-empty/` へ退避します。
+- 取得時は通信失敗や一時的なHTTPエラーを最大3回再試行します。失敗したIDを記録して次へ進み、5件連続で失敗した場合は中断します。失敗があれば終了コードは非ゼロです。
+- `npx tsx scripts/build-json.ts` はHTMLを解析し、収録版の重複・矛盾・欠落を検証してからカタログを置き換えます。再利用モードでも既知の収録版を検証します。検証対象を追加するときは `src/verify/printing-coverage.ts` の期待値も更新してください。DMCとプロモについては確認済みの番号のみを対象としています。
+- `python3 -m rag.printings` で収録版総数を確認できます。Pythonテストは `python3 -m unittest discover -s rag/tests` で実行します。
+
 > 📝 静的レシピページ（`public/recipe/`）と `sitemap.xml` は CI ではビルドされません。データ更新時は `npm run build:static-pages` でローカル生成し、`public/` ごとコミットしてください。
 
 ## 本人用 GA4 レポート

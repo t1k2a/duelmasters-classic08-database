@@ -5,6 +5,12 @@ export function isValidCardPage(html: string): boolean {
   return html.includes("class='cardDetail'") || html.includes('class="cardDetail"')
 }
 
+/** 公式DBが未登録のIDに対して返す、既知の空ページだけを判定する。 */
+export function isKnownEmptyCardPage(html: string): boolean {
+  return html.includes('<title>(DM /) | デュエル・マスターズ</title>') &&
+    !isValidCardPage(html) && !html.includes('card-name')
+}
+
 function parsePower(raw: string): number | undefined {
   const s = raw.replace(/,/g, '').replace(/[−－]/g, '-').trim()
   if (!s || s === '-' || s === '—') return undefined
@@ -67,6 +73,11 @@ export function parseCardHtml(html: string, cardId: string, setCode: string): Ca
   if (!isValidCardPage(html)) return null
 
   const $ = cheerio.load(html)
+
+  const sourceUrl = $('meta[property="og:url"]').attr('content')
+  if (sourceUrl !== undefined) {
+    if (!URL.canParse(sourceUrl) || new URL(sourceUrl).searchParams.get('id') !== cardId) return null
+  }
 
   // Card name: h3.card-name text, strip the span.packname child
   const h3 = $('h3.card-name')
