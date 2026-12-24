@@ -39,7 +39,7 @@ function toCardPrinting(
 }
 
 async function loadPrinting(setCode: string, cardId: string) {
-    const filePath = `data/raw/${setCode}/${cardId}.html`
+    const filePath = join(rawDir, setCode, `${cardId}.html`)
     const card = await readFile(filePath, 'utf-8')
     const parsedHtml = parseCardHtml(card, cardId, setCode)
 
@@ -63,12 +63,7 @@ const cardIdByName = new Map<string, string>(cards.map(card => [card.name, card.
 const printings: CardPrinting[] = []
 
 for (const setCode of setDirs) {
-    let files
-    try {
-        files = (await readdir(join(rawDir, setCode))).filter(f => f.endsWith('.html')).sort()
-    } catch(e) {
-        continue
-    }
+    const files = (await readdir(join(rawDir, setCode))).filter(f => f.endsWith('.html')).sort()
 
     for (const file of files) {
         const printingId = file.replace('.html', '')
