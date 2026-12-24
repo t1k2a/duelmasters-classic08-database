@@ -3,6 +3,7 @@ import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import { randomUUID } from 'node:crypto'
 import { requiredPrintings } from '../verify/printing-coverage.js'
+import { withCacheLock } from './raw-cache.js'
 import type { CardData } from '../types.js'
 import { isKnownEmptyCardPage, parseCardHtml } from './parse-card.js'
 
@@ -119,7 +120,7 @@ export async function fetchCardDetail(
     const tempPath = `${filePath}.${randomUUID()}.tmp`
     try {
       await writeFile(tempPath, html, 'utf-8')
-      await rename(tempPath, filePath)
+      await withCacheLock(filePath, () => rename(tempPath, filePath))
     } finally {
       await rm(tempPath, { force: true })
     }
@@ -141,6 +142,10 @@ export async function* enumerateCards(
     if (!id.startsWith(idPrefix)) continue
     const index = Number(id.slice(idPrefix.length))
     if (Number.isInteger(index)) lastKnown = Math.max(lastKnown, index)
+  }
+  if (maxId < lastKnown) {
+    const option = slot === 'sr' ? 'MAX_SR' : 'MAX_ID'
+    throw new Error(`${setCode}: ${option}=${maxId} では既知の最終番号 ${lastKnown} まで探索できません`)
   }
   let empty = 0
   let failures = 0

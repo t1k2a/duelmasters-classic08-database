@@ -1,9 +1,10 @@
 import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { requiredPrintings } from '../verify/printing-coverage.js'
+import { quarantineEmptyPage, withCacheLock } from './raw-cache.js'
 import { enumerateCards, fetchCardDetail } from './fetch-detail.js'
 
 const valid = `<div class="cardDetail"><h3 class="card-name">カード<span class="packname">(DM1 1/110)</span></h3>
@@ -113,4 +114,51 @@ test('DMC-46の欠番013〜017を超えて探索し、既知のカードが空�
   }
   assert.deepEqual(errors, ['dmc46-018'])
   assert.equal(visited.at(-1), 'dmc46-040')
+})
+
+test('退避と再取得が競合しても他の処理のロックや有効なHTMLを削除しない', async t => {
+  const { rawDir, fetchCard } = await fixture(t, [new Response(valid), new Response(valid)])
+  const dir = join(rawDir, 'DM-01')
+  await mkdir(dir)
+  const path = join(dir, 'dm01-001.html')
+  const backup = join(rawDir, 'backup', 'dm01-001.html')
+  await writeFile(path, empty)
+  await withCacheLock(path, async () => {
+    await assert.rejects(fetchCard(true), { code: 'EEXIST' })
+    await assert.rejects(quarantineEmptyPage(path, backup), { code: 'EEXIST' })
+    assert.equal(await readFile(path, 'utf8'), empty)
+  })
+  assert.deepEqual(await readdir(dir), ['dm01-001.html'])
+  assert.equal((await fetchCard(true)).kind, 'card')
+  assert.equal(await quarantineEmptyPage(path, backup), false)
+  assert.equal(await readFile(path, 'utf8'), valid)
+  await assert.rejects(readFile(backup), { code: 'ENOENT' })
+})
+
+test('退避先が存在するときは両方のファイルを保持してロックを解放する', async t => {
+  const { rawDir } = await fixture(t, [])
+  const path = join(rawDir, 'page.html')
+  const backup = join(rawDir, 'backup', 'page.html')
+  await writeFile(path, empty)
+  assert.equal(await quarantineEmptyPage(path, backup), true)
+  await assert.rejects(readFile(path), { code: 'ENOENT' })
+  await writeFile(path, empty + '\n')
+  await assert.rejects(quarantineEmptyPage(path, backup), { code: 'EEXIST' })
+  assert.equal(await readFile(backup, 'utf8'), empty)
+  assert.equal(await readFile(path, 'utf8'), empty + '\n')
+  await assert.rejects(readdir(path + '.lock'), { code: 'ENOENT' })
+})
+
+test('既知の最終番号に届かない上限は取得前に拒否し、同じ上限は許可する', async () => {
+  for (const [set, slot, option, last] of [
+    ['DMC-42', 'normal', 'MAX_ID', 90],
+    ['DM-01', 'sr', 'MAX_SR', 10],
+    ['PROMO-Y5', 'normal', 'MAX_ID', 59],
+  ] as const) {
+    const fetch = async () => { throw new Error('取得開始') }
+    const short = enumerateCards(set, slot, 3, last - 1, fetch)
+    await assert.rejects(short.next(), new RegExp(`${set}: ${option}=${last - 1} .* ${last} `))
+    const exact = enumerateCards(set, slot, 3, last, fetch)
+    await assert.rejects(exact.next(), /取得開始/)
+  }
 })
