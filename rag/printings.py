@@ -1,5 +1,3 @@
-import json
-from pathlib import Path
 from dataclasses import dataclass
 import warnings
 from rag.models import Card, load_cards, parse_card
@@ -16,38 +14,49 @@ class CardPrinting:
 
 def main() -> None:
     """収録版データを読み込み、CardPrintingに変換して総件数を表示する。"""
-    raw_printings = load_printings()
-    printings = [
-        parse_card_printing(raw_printing)
-        for raw_printing in raw_printings
-    ]
+    printings = load_printings()
     print(f"収録版総数：{len(printings)}件")
 
-    raw_cards = load_cards()
-    cards = [
-        parse_card(raw_card)
-        for raw_card in raw_cards
-    ]
 
-    validate_printings(printings, cards)
+def load_printings() -> list[CardPrinting]:
+    """cards.jsonを一度だけ読み込み、検証済みの収録版一覧を返す。"""
+    cards = [parse_card(raw_card) for raw_card in load_cards()]
+    printings = flatten_printings(cards)
+    validate_printings(printings)
+    return printings
 
-def load_printings() -> list[dict]:
-    """収録版JSONファイルを読み込み、辞書型のリストとして返す。"""
-    rag_dir = Path(__file__).resolve().parents[1] / "data/rag/"
-    raw_printings = json.loads((rag_dir / "card-printings.json").read_text(encoding="utf-8"))
-    return raw_printings
 
-def parse_card_printing(raw_printing: dict) -> CardPrinting:
-    """収録版データ1件を辞書型からCardPrintingに変換する。"""
-    return CardPrinting(
-        printing_id = raw_printing["printingId"],
-        card_id = raw_printing["cardId"],
-        name = raw_printing["name"],
-        set_code = raw_printing["setCode"],
-        card_number = raw_printing["cardNumber"],
-        text = raw_printing["text"],
-        rarity = raw_printing["rarity"]
-    )
+def flatten_printings(cards: list[Card]) -> list[CardPrinting]:
+    """親カードからIDと名前を引き継ぎ、効果とレアリティは各版の値を保持する。"""
+    printings: list[CardPrinting] = []
+    card_ids: set[str] = set()
+    for card in cards:
+        if not isinstance(card.id, str) or not card.id.strip():
+            raise ValueError(f"カードIDが欠損しています。カード名：{card.name}")
+        if card.id in card_ids:
+            raise ValueError(f"カードIDが重複しています。カードID：{card.id}")
+        card_ids.add(card.id)
+        if not card.printings:
+            raise ValueError(f"収録版が存在しません。カードID：{card.id}")
+
+        parent = next((p for p in card.printings if p.printing_id == card.id), None)
+        if parent is None:
+            raise ValueError(f"カードIDに一致する収録版が存在しません。カードID：{card.id}")
+        if parent.text != card.text or parent.rarity != card.rarity:
+            raise ValueError(f"代表版の効果またはレアリティが一致しません。カードID：{card.id}")
+
+        for printing in card.printings:
+            printings.append(CardPrinting(
+                card_id=card.id,
+                name=card.name,
+                printing_id=printing.printing_id,
+                set_code=printing.set_code,
+                card_number=printing.card_number,
+                text=printing.text,
+                rarity=printing.rarity,
+            ))
+    return printings
+
 
 def find_by_printing_id(
     printings: list[CardPrinting],
@@ -60,17 +69,14 @@ def find_by_printing_id(
 
     return None
 
-def validate_printings(
-    printings: list[CardPrinting],
-    cards: list[Card]
-) -> None:
+def validate_printings(printings: list[CardPrinting]) -> None:
     """収録版データの整合性を検証する。
 
     以下のいずれかに該当する場合はValueErrorを送出する。
     - 収録版データが0件
-    - 収録版IDの重複
-    - カード一覧に存在しないカードIDの参照
+    - 収録版IDまたは収録セットと番号の重複
     - 必須項目の欠損
+    - 効果またはレアリティが文字列でもNoneでもない
 
     効果テキストが存在しない場合は警告を出力する。
     """
@@ -84,15 +90,20 @@ def validate_printings(
                 f" 収録版ID：{printing.printing_id}"
             )
 
+        if any(value is not None and not isinstance(value, str)
+               for value in (printing.text, printing.rarity)):
+            raise ValueError(f"効果またはレアリティの型が不正です。収録版ID：{printing.printing_id}")
+
     if has_duplicate_printing_ids(printings):
         raise ValueError("収録版ID（printing_id）が重複しています。")
 
-    missing_card_ids = find_missing_card_ids(printings, cards)
-    if missing_card_ids:
-        raise ValueError(
-            f"カード一覧に存在しないカードIDが含まれています。"
-            f" 対象ID：{sorted(missing_card_ids)}"
-        )
+    seen: set[tuple[str, str]] = set()
+    for printing in printings:
+        prefix = printing.set_code.lower().replace("-", "")
+        key = (prefix, printing.card_number.upper())
+        if key in seen:
+            raise ValueError(f"収録セットと番号が重複しています。対象：{key}")
+        seen.add(key)
 
     printings_without_text = find_printings_without_text(printings)
     if printings_without_text:
@@ -102,23 +113,12 @@ def validate_printings(
 
 def has_duplicate_printing_ids(
     printings: list[CardPrinting]
-)-> bool:
+) -> bool:
     """収録版IDが重複している場合はTrueを返す。"""
     printing_ids = {printing.printing_id for printing in printings}
-    has_duplicates= len(printing_ids) != len(printings)
+    has_duplicates = len(printing_ids) != len(printings)
 
     return has_duplicates
-
-def find_missing_card_ids(
-    printings: list[CardPrinting],
-    cards: list[Card]
-) -> set[str]:
-    """収録版が参照するカードIDのうち、カード一覧に存在しないIDを集合で返す。"""
-    printing_card_ids  = {printing.card_id for printing in printings}
-    catalog_card_ids = {card.id for card in cards}
-    missing_card_ids = printing_card_ids  - catalog_card_ids
-
-    return missing_card_ids
 
 def has_missing_required_fields(
     printing: CardPrinting
@@ -132,7 +132,7 @@ def has_missing_required_fields(
         printing.card_number
     )
 
-    return any(field is None or not field.strip() for field in required_fields)
+    return any(not isinstance(field, str) or not field.strip() for field in required_fields)
 
 def find_printings_without_text(
         printings: list[CardPrinting]

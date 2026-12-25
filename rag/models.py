@@ -4,6 +4,8 @@ from dataclasses import dataclass
 
 @dataclass
 class Printing:
+    printing_id: str
+    text: str | None
     set_code: str
     card_number: str
     rarity: str | None
@@ -66,6 +68,8 @@ def display_card(card: Card) -> None:
 
 def parse_printing(raw_printing: dict) -> Printing:
     return Printing(
+        printing_id = raw_printing["printingId"],
+        text = raw_printing["text"],
         set_code = raw_printing["setCode"],
         card_number = raw_printing["cardNumber"],
         rarity = raw_printing["rarity"],

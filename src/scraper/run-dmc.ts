@@ -2,7 +2,7 @@
  * DMC/DMS set scraper — ID enumeration approach
  *
  * Enumerates card IDs sequentially (dmc01-001, dmc01-002, ...) until
- * 5 consecutive invalid pages are encountered per set.
+ * 5 consecutive known empty pages are encountered per set.
  * Cards already in DB by name get a new printing entry only (reprint handling).
  * Idempotent: cached raw HTML is reused on re-runs.
  *
@@ -11,8 +11,7 @@
  *   TEST_SET=DMC-09 npm run scrape:dmc   # single set
  */
 
-import { fetchCardDetail } from './fetch-detail.js'
-import { parseCardHtml, isValidCardPage } from './parse-card.js'
+import { enumerateCards } from './fetch-detail.js'
 import { upsertCard, prisma } from '../ingest/upsert-card.js'
 import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
@@ -30,11 +29,6 @@ function loadSets(lineFilter: string[]): string[] {
     .map((s: { set_code: string }) => s.set_code)
 }
 
-// "DMC-01" → "dmc01", "DMS-02" → "dms02"
-function setCodeToPrefix(setCode: string): string {
-  return setCode.replace(/-/g, '').toLowerCase()
-}
-
 async function addPrintingIfMissing(cardId: string, existingCardId: number, card: { setCode: string; cardNumber: string; rarity?: string }): Promise<void> {
   const set = await prisma.set.findUnique({ where: { setCode: card.setCode } })
   if (!set || !card.cardNumber) return
@@ -50,30 +44,18 @@ async function addPrintingIfMissing(cardId: string, existingCardId: number, card
 }
 
 async function scrapeSet(setCode: string): Promise<{ scraped: number; reprints: number; failed: number }> {
-  const prefix = setCodeToPrefix(setCode)
   let scraped = 0
   let reprints = 0
   let failed = 0
-  let consecutive = 0
-  const MAX_CONSECUTIVE = 5
 
-  for (let i = 1; i <= 999; i++) {
-    const cardId = `${prefix}-${String(i).padStart(3, '0')}`
-    const html = await fetchCardDetail(cardId, setCode)
-
-    if (!html || !isValidCardPage(html)) {
-      consecutive++
-      if (consecutive >= MAX_CONSECUTIVE) break
-      continue
-    }
-    consecutive = 0
-
-    const card = parseCardHtml(html, cardId, setCode)
-    if (!card) {
-      console.warn(`  ✗ Parse failed: ${cardId}`)
+  for await (const result of enumerateCards(setCode, 'normal', 5, 999)) {
+    if (result.kind === 'error') {
+      console.error(`  ✗ Fetch failed: ${result.cardId}`)
       failed++
       continue
     }
+    const { card } = result
+    const { cardId } = card
 
     // Reprint: card already exists by name → only add printing
     const existing = await prisma.card.findUnique({ where: { name: card.name } })
@@ -115,6 +97,7 @@ async function main() {
     totalFailed += failed
   }
 
+  if (totalFailed) process.exitCode = 1
   const cardCount = await prisma.card.count()
   const printingCount = await prisma.printing.count()
 

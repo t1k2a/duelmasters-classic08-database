@@ -10,12 +10,16 @@ class ParsePrintingTest(unittest.TestCase):
         """[UT-01] 収録情報の辞書をPrintingに変換できることを確認する"""
 
         raw_printing = {
+            "printingId": "dm01-100",
+            "text": "このクリーチャーは、毎ターン攻撃しなければならない。",
             "setCode": "DM-01",
             "cardNumber": "100/110",
             "rarity": "C"
         }
 
         expected = Printing(
+            printing_id="dm01-100",
+            text="このクリーチャーは、毎ターン攻撃しなければならない。",
             set_code = "DM-01",
             card_number ="100/110",
             rarity ="C"
@@ -29,6 +33,8 @@ class ParsePrintingTest(unittest.TestCase):
         """[UT-02] rarityがNoneの場合にNoneが保持されることを確認する"""
 
         raw_printing = {
+            "printingId": "dm01-100",
+            "text": "このクリーチャーは、毎ターン攻撃しなければならない。",
             "setCode": "DM-01",
             "cardNumber": "100/110",
             "rarity": None
@@ -42,6 +48,8 @@ class ParsePrintingTest(unittest.TestCase):
         """[UT-03] setCodeが存在しない場合にKeyErrorが発生すること"""
 
         raw_printing = {
+            "printingId": "dm01-100",
+            "text": "このクリーチャーは、毎ターン攻撃しなければならない。",
             "cardNumber": "100/110",
             "rarity": "C"
         }
@@ -63,8 +71,10 @@ class ParseCardTest(unittest.TestCase):
             "rarity": "C",
             "text": "このクリーチャーは、毎ターン攻撃しなければならない。",
             "printings": [
-                {"setCode": "DM-01", "cardNumber": "100/110", "rarity": "C"},
-                {"setCode": "DM-18", "cardNumber": "128/140", "rarity": "C"},
+                {"printingId": "dm01-100", "text": "このクリーチャーは、毎ターン攻撃しなければならない。",
+                 "setCode": "DM-01", "cardNumber": "100/110", "rarity": "C"},
+                {"printingId": "dm18-128", "text": "このクリーチャーは、可能であれば毎ターン攻撃する。",
+                 "setCode": "DM-18", "cardNumber": "128/140", "rarity": "C"},
             ],
             "setsContaining": ["DM-18 ベスト・チャレンジャー", "DM-01"],
         }
@@ -83,8 +93,10 @@ class ParseCardTest(unittest.TestCase):
             rarity="C",
             text="このクリーチャーは、毎ターン攻撃しなければならない。",
             printings=[
-                Printing(set_code="DM-01", card_number="100/110", rarity="C"),
-                Printing(set_code="DM-18", card_number="128/140", rarity="C"),
+                Printing(printing_id="dm01-100", text="このクリーチャーは、毎ターン攻撃しなければならない。",
+                         set_code="DM-01", card_number="100/110", rarity="C"),
+                Printing(printing_id="dm18-128", text="このクリーチャーは、可能であれば毎ターン攻撃する。",
+                         set_code="DM-18", card_number="128/140", rarity="C"),
             ],
             sets_containing=["DM-18 ベスト・チャレンジャー", "DM-01"],
         )
@@ -124,7 +136,8 @@ class FindByCardIdTest(unittest.TestCase):
                 races=["ドラゴノイド"],
                 rarity="C",
                 text="このクリーチャーは、毎ターン攻撃しなければならない。",
-                printings=[Printing(set_code="DM-01", card_number="100/110", rarity="C")],
+                printings=[Printing(printing_id="dm01-100", text="このクリーチャーは、毎ターン攻撃しなければならない。",
+                         set_code="DM-01", card_number="100/110", rarity="C")],
                 sets_containing=["DM-01"],
             ),
             Card(
@@ -137,7 +150,8 @@ class FindByCardIdTest(unittest.TestCase):
                 races=[],
                 rarity="C",
                 text="カードを２枚引く。",
-                printings=[Printing(set_code="DM-06", card_number="85/110", rarity="C")],
+                printings=[Printing(printing_id="dm06-085", text="カードを２枚引く。",
+                         set_code="DM-06", card_number="85/110", rarity="C")],
                 sets_containing=["DM-06"],
             ),
         ]
@@ -145,13 +159,8 @@ class FindByCardIdTest(unittest.TestCase):
     def test_find_by_card_id(self) -> None:
         """[UT-07] 指定したカードIDに一致するCardが返されることを確認する"""
 
-        raw_cards = load_cards()
-        cards = [
-            parse_card(raw_card)
-            for raw_card in raw_cards
-        ]
-        expected = next(card for card in cards if card.id == "dm06-085")
-        result = find_by_card_id(cards, self.cards[1].id)
+        expected = self.cards[1]
+        result = find_by_card_id(self.cards, expected.id)
 
         self.assertEqual(expected, result)
 
@@ -182,7 +191,8 @@ class DisplayCardTest(unittest.TestCase):
             races=["ドラゴノイド"],
             rarity="C",
             text="このクリーチャーは、毎ターン攻撃しなければならない。",
-            printings=[Printing(set_code="DM-01", card_number="100/110", rarity="C")],
+            printings=[Printing(printing_id="dm01-100", text="このクリーチャーは、毎ターン攻撃しなければならない。",
+                         set_code="DM-01", card_number="100/110", rarity="C")],
             sets_containing=["DM-01"],
         )
 
