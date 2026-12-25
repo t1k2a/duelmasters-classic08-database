@@ -176,7 +176,8 @@ class RebuildTest(unittest.TestCase):
         path_patch.start()
         self.addCleanup(path_patch.stop)
         self.card = raw_card()
-        loader = patch.object(db, "load_cards", return_value=[self.card])
+        self.cards = [self.card]
+        loader = patch.object(db, "load_cards", return_value=self.cards)
         loader.start()
         self.addCleanup(loader.stop)
 
@@ -188,6 +189,41 @@ class RebuildTest(unittest.TestCase):
             with closing(db.connect_db(self.path)) as conn:
                 self.assertEqual(snapshot(conn), ([CARD], PRINTINGS))
                 self.assertEqual(conn.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+    def test_rebuild_removes_reprint(self) -> None:
+        """[UT-100] 入力から外した再録版だけが削除され、代表版は残る"""
+        db.main()
+        self.card["printings"].pop()
+        db.main()
+        with closing(db.connect_db(self.path)) as conn:
+            self.assertEqual(snapshot(conn), ([CARD], PRINTINGS[:1]))
+
+    def test_rebuild_updates_card_name(self) -> None:
+        """[UT-101] 改名後は原名と正規化名が更新され、収録版は変化しない"""
+        db.main()
+        self.card["name"] = "試験竜Ｂ"
+        db.main()
+        renamed = (CARD[0], "試験竜Ｂ", "試験竜B", *CARD[3:])
+        with closing(db.connect_db(self.path)) as conn:
+            self.assertEqual(snapshot(conn), ([renamed], PRINTINGS))
+
+    def test_rebuild_removes_card_and_printings(self) -> None:
+        """[UT-102] 入力から外したカードとその収録版が残らない"""
+        removed = raw_card()
+        removed.update(id="dm03-003", name="削除対象", setsContaining=["DM-03"], printings=[{
+            "printingId": "dm03-003", "setCode": "DM-03", "cardNumber": "3/55",
+            "text": removed["text"], "rarity": removed["rarity"],
+        }])
+        self.cards.append(removed)
+        db.main()
+        with closing(db.connect_db(self.path)) as conn:
+            cards, printings = snapshot(conn)
+            self.assertEqual((len(cards), len(printings)), (2, 3))
+
+        self.cards.pop()
+        db.main()
+        with closing(db.connect_db(self.path)) as conn:
+            self.assertEqual(snapshot(conn), ([CARD], PRINTINGS))
 
     def test_invalid_printing_before_connect(self) -> None:
         """[UT-99] 収録版IDの重複はDB接続前に検出する"""
