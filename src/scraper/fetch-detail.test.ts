@@ -1,6 +1,6 @@
 import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { link, mkdir, mkdtemp, readFile, readdir, rm, rmdir, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { requiredPrintings } from '../verify/printing-coverage.js'
@@ -133,6 +133,36 @@ test('退避と再取得が競合しても他の処理のロックや有効なHT
   assert.equal(await quarantineEmptyPage(path, backup), false)
   assert.equal(await readFile(path, 'utf8'), valid)
   await assert.rejects(readFile(backup), { code: 'ENOENT' })
+})
+
+test('リンク作成直後に中断した退避はロック解除後に再開できる', async t => {
+  const { rawDir } = await fixture(t, [])
+  const path = join(rawDir, 'page.html')
+  const backup = join(rawDir, 'backup.html')
+  await writeFile(path, empty)
+  await mkdir(path + '.lock')
+  await link(path, backup)
+  await assert.rejects(quarantineEmptyPage(path, backup), { code: 'EEXIST' })
+  await rmdir(path + '.lock')
+
+  assert.equal(await quarantineEmptyPage(path, backup), true)
+  assert.equal(await readFile(backup, 'utf8'), empty)
+  assert.deepEqual(await readdir(rawDir), ['backup.html'])
+})
+
+test('内容が同じ別ファイルやシンボリックリンクは退避済みとみなさない', async t => {
+  const { rawDir } = await fixture(t, [])
+  const path = join(rawDir, 'page.html')
+  const copy = join(rawDir, 'copy.html')
+  const alias = join(rawDir, 'alias.html')
+  await writeFile(path, empty)
+  await writeFile(copy, empty)
+  await symlink(path, alias)
+  for (const destination of [copy, alias]) {
+    await assert.rejects(quarantineEmptyPage(path, destination), { code: 'EEXIST' })
+    assert.equal(await readFile(path, 'utf8'), empty)
+    assert.equal(await readFile(destination, 'utf8'), empty)
+  }
 })
 
 test('退避先が存在するときは両方のファイルを保持してロックを解放する', async t => {
