@@ -3,121 +3,77 @@
 <head>
 <meta charset="UTF-8">
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { width: 1200px; height: 630px; overflow: hidden; }
-  body {
-    font-family: 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
-    background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #0f172a 100%);
-    color: #f8fafc;
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding: 70px 80px;
-  }
-  /* 文明カラーの帯（上端） */
-  .civ-bar {
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 14px;
-    display: flex;
-  }
-  .civ-bar > div { flex: 1; }
-  .civ-light   { background: #facc15; }
-  .civ-water   { background: #3b82f6; }
-  .civ-dark    { background: #9333ea; }
-  .civ-fire    { background: #ef4444; }
-  .civ-nature  { background: #22c55e; }
-
-  .eyebrow {
-    font-size: 30px;
-    font-weight: 700;
-    letter-spacing: 0.18em;
-    color: #38bdf8;
-    margin-bottom: 22px;
-  }
-  h1 {
-    font-size: 76px;
-    font-weight: 900;
-    line-height: 1.18;
-    letter-spacing: 0.01em;
-    margin-bottom: 28px;
-    text-shadow: 0 4px 24px rgba(0,0,0,0.45);
-  }
-  h1 .accent { color: #fbbf24; }
-  .tagline {
-    font-size: 34px;
-    font-weight: 500;
-    color: #cbd5e1;
-    margin-bottom: 54px;
-    line-height: 1.5;
-  }
-  .stats {
-    display: flex;
-    gap: 60px;
-  }
-  .stat {
-    display: flex;
-    flex-direction: column;
-  }
-  .stat .num {
-    font-size: 60px;
-    font-weight: 900;
-    color: #fff;
-    line-height: 1;
-  }
-  .stat .num .unit {
-    font-size: 30px;
-    font-weight: 700;
-    margin-left: 6px;
-    color: #94a3b8;
-  }
-  .stat .label {
-    font-size: 24px;
-    font-weight: 600;
-    color: #38bdf8;
-    margin-top: 12px;
-    letter-spacing: 0.04em;
-  }
-  .url {
-    position: absolute;
-    bottom: 48px;
-    right: 80px;
-    font-size: 24px;
-    font-weight: 600;
-    color: #64748b;
-    letter-spacing: 0.04em;
-  }
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #0d1329; }
+  svg { display: block; }
 </style>
 </head>
 <body>
-  <div class="civ-bar">
-    <div class="civ-light"></div>
-    <div class="civ-water"></div>
-    <div class="civ-dark"></div>
-    <div class="civ-fire"></div>
-    <div class="civ-nature"></div>
-  </div>
-
-  <div class="eyebrow">DUEL MASTERS CLASSIC 08</div>
-  <h1>デュエル・マスターズ<br><span class="accent">クラシック08</span> データベース</h1>
-  <div class="tagline">全カード検索・デッキビルダー・メタデッキTier表</div>
-
-  <div class="stats">
-    <div class="stat">
-      <div class="num">2,134<span class="unit">枚</span></div>
-      <div class="label">収録カード</div>
-    </div>
-    <div class="stat">
-      <div class="num">462<span class="unit">件</span></div>
-      <div class="label">デッキレシピ</div>
-    </div>
-    <div class="stat">
-      <div class="num">5<span class="unit">文明</span></div>
-      <div class="label">完全網羅</div>
-    </div>
-  </div>
-
-  <div class="url">t1k2a.github.io/duelmasters-classic08-database</div>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title description">
+  <title id="title">デュエマクラシック08 データベース</title>
+  <desc id="description">カード検索・デッキ構築・レシピ検索ができる非公式ファンメイドツール</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d1329"/>
+      <stop offset=".64" stop-color="#17243f"/>
+      <stop offset="1" stop-color="#10182f"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".85" cy=".36" r=".55">
+      <stop stop-color="#314a78" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#314a78" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0V48" fill="none" stroke="#a5b4fc" stroke-opacity=".08"/>
+    </pattern>
+    <linearGradient id="grid-fade">
+      <stop offset=".25" stop-color="white" stop-opacity="0"/>
+      <stop offset="1" stop-color="white"/>
+    </linearGradient>
+    <mask id="grid-mask"><rect width="1200" height="630" fill="url(#grid-fade)"/></mask>
+    <clipPath id="logo-clip"><rect x="822" y="85" width="314" height="314" rx="50"/></clipPath>
+  </defs>
+  <rect width="1200" height="630" fill="url(#background)"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+  <rect width="1200" height="630" fill="url(#grid)" mask="url(#grid-mask)"/>
+  <g aria-hidden="true">
+    <rect width="240" height="12" fill="#facc15"/>
+    <rect x="240" width="240" height="12" fill="#3b82f6"/>
+    <rect x="480" width="240" height="12" fill="#9333ea"/>
+    <rect x="720" width="240" height="12" fill="#ef4444"/>
+    <rect x="960" width="240" height="12" fill="#22c55e"/>
+  </g>
+  <g font-family="Noto Sans JP, Noto Sans CJK JP, Hiragino Kaku Gothic ProN, Yu Gothic, sans-serif">
+    <text x="64" y="123" fill="#a5b4fc" font-size="23" font-weight="700" letter-spacing="3">DUEL MASTERS CLASSIC DATABASE</text>
+    <text x="62" y="211" fill="#f8fafc" font-size="59" font-weight="900">デュエマ<tspan fill="#fbbf24">クラシック08</tspan></text>
+    <text x="58" y="310" fill="#f8fafc" font-size="80" font-weight="900">データベース</text>
+    <text x="64" y="380" fill="#dbeafe" font-size="31" font-weight="600">カードを探す。デッキを組む。</text>
+    <g font-size="29" font-weight="700" fill="#f1f5f9">
+      <g transform="translate(64 445)">
+        <rect width="250" height="71" rx="14" fill="#1c2b48" stroke="#536689"/>
+        <g transform="translate(18 19)" fill="none" stroke="#fbbf24" stroke-width="2.8" stroke-linecap="round">
+          <circle cx="13.5" cy="13.5" r="8.5"/><path d="m20 20 8 8"/>
+        </g>
+        <text x="61" y="47">カード検索</text>
+      </g>
+      <g transform="translate(328 445)">
+        <rect width="250" height="71" rx="14" fill="#1c2b48" stroke="#536689"/>
+        <g transform="translate(18 19)" fill="none" stroke="#fbbf24" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+          <rect x="8" y="4" width="17" height="22" rx="3"/><path d="M4 9v16a5 5 0 0 0 5 5h12M16.5 10v10m-5-5h10"/>
+        </g>
+        <text x="61" y="47">デッキ構築</text>
+      </g>
+      <g transform="translate(592 445)">
+        <rect width="250" height="71" rx="14" fill="#1c2b48" stroke="#536689"/>
+        <g transform="translate(18 19)" fill="none" stroke="#fbbf24" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="5" y="4" width="22" height="24" rx="3"/><path d="M10 11h12M10 17h12M10 23h8"/>
+        </g>
+        <text x="61" y="47">レシピ検索</text>
+      </g>
+    </g>
+    <text x="1136" y="579" text-anchor="end" font-size="22" fill="#b2c2dc" font-weight="500">非公式ファンメイドツール</text>
+  </g>
+  <rect x="825" y="92" width="314" height="314" rx="50" fill="#081024" opacity=".65"/>
+  <image x="822" y="85" width="314" height="314" clip-path="url(#logo-clip)" href="../public/icons/icon-512.png" xlink:href="../public/icons/icon-512.png"/>
+  <rect x="822" y="85" width="314" height="314" rx="50" fill="none" stroke="#a5b4fc" stroke-opacity=".30"/>
+</svg>
 </body>
 </html>
