@@ -16,22 +16,56 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { devices, webkit } from 'playwright';
+import { chromium, devices, webkit } from 'playwright';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public');
 const artifacts = process.env.QA_ARTIFACT_DIR ? path.resolve(process.env.QA_ARTIFACT_DIR) : null;
 if (artifacts) await fs.mkdir(artifacts, { recursive: true });
 
 const PLACEHOLDER_CARD_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="280"><rect width="200" height="280" fill="#cbd5e1"/></svg>';
+const MIME_TYPES = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.json': 'application/json',
+  '.css': 'text/css',
+  '.png': 'image/png',
+  '.webmanifest': 'application/manifest+json',
+};
+
+const currentIndexHtml = await fs.readFile(path.join(root, 'index.html'), 'utf8');
+const currentCatalogCss = await fs.readFile(path.join(root, 'css/catalog.css'), 'utf8');
+const currentWorkerJs = await fs.readFile(path.join(root, 'sw.js'), 'utf8');
+const oldCatalogCss = currentCatalogCss.replace(/\/\*\s*\n\s*\* カード詳細ボトムシート \(#150\)[\s\S]*?(?=\.catalog-page \[role="button"\]:focus-visible)/, '');
+assert.ok(!oldCatalogCss.includes('.detail-sheet') && !oldCatalogCss.includes('.detail-close-btn'), '旧版 catalog.css フィクスチャから #150 ルールを除外できていない');
+const oldIndexHtml = currentIndexHtml.replace('css/catalog.css?v=19', 'css/catalog.css');
+const oldWorkerJs = currentWorkerJs
+  .replace('v19-detail-sheet-swipe', 'v18-network-first-shell')
+  .replace('./css/catalog.css?v=19', './css/catalog.css');
+
+// 'current' | 'v18' | 'v19-first-load'
+let serverMode = 'current';
 
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/js/analytics-config.js') return res.writeHead(200, { 'Content-Type': 'text/javascript' }).end('window.__GA_ID__="";');
+    if (url.pathname === '/sw.js') {
+      const body = (serverMode === 'v18' || serverMode === 'v19-first-load') ? oldWorkerJs : currentWorkerJs;
+      return res.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' }).end(body);
+    }
+    if ((url.pathname === '/' || url.pathname === '/index.html') && serverMode === 'v18') {
+      return res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' }).end(oldIndexHtml);
+    }
+    if (url.pathname === '/css/catalog.css' && serverMode === 'v18') {
+      return res.writeHead(200, { 'Content-Type': 'text/css', 'Cache-Control': 'no-store' }).end(oldCatalogCss);
+    }
+    if (url.pathname === '/css/catalog.css' && serverMode === 'v19-first-load' && !url.searchParams.has('v')) {
+      return res.writeHead(200, { 'Content-Type': 'text/css', 'Cache-Control': 'no-store' }).end(oldCatalogCss);
+    }
     const filename = path.resolve(root, '.' + (url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname));
     if (!filename.startsWith(root + path.sep)) return res.writeHead(403).end();
     const content = await fs.readFile(filename);
-    res.writeHead(200, { 'Content-Type': ({ '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css' })[path.extname(filename)] || 'application/octet-stream' }).end(content);
+    res.writeHead(200, { 'Content-Type': MIME_TYPES[path.extname(filename)] || 'application/octet-stream' }).end(content);
   } catch { res.writeHead(404).end(); }
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -438,6 +472,133 @@ try {
     assert.equal(await isOpen(page), false);
     assert.deepEqual(errors, []);
     results.push({ pc: 'ok' });
+    await context.close();
+  }
+
+  // 5. v18 Service Worker キャッシュが残った状態での初回更新表示（Chromium）
+  // v18 は HTML がネットワーク優先・旧 catalog.css がキャッシュ優先のため、
+  // v19 有効化前の初回表示でも新 catalog.css?v=19 が取得され、×(44×44)・本文スクロール・背景タップが正常動作することを検証する。
+  {
+    const chromiumBrowser = await chromium.launch({
+      headless: true,
+      ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}),
+    });
+    try {
+      serverMode = 'v18';
+      const context = await chromiumBrowser.newContext({ viewport: { width: 375, height: 480 }, serviceWorkers: 'allow' });
+      context.setDefaultTimeout(15000);
+      await setupRoutes(context);
+      const page = await context.newPage();
+      const errors = [];
+      page.on('pageerror', e => errors.push(e.message));
+
+      // v18 を登録し、旧 catalog.css がキャッシュされている状態を作る
+      await page.goto(base + '/');
+      await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+      const v18State = await page.evaluate(async url => {
+        const names = await caches.keys();
+        const cache = await caches.open('dmc08-v18-network-first-shell');
+        const cachedCss = await (await cache.match(url))?.text();
+        return { names, hasOldCss: Boolean(cachedCss) && !cachedCss.includes('.detail-sheet') };
+      }, base + '/css/catalog.css');
+      assert.equal(v18State.names.includes('dmc08-v18-network-first-shell'), true);
+      assert.equal(v18State.hasOldCss, true, 'v18 キャッシュに旧版 catalog.css が入っていない');
+
+      // 新版 HTML/CSS を配信しつつ v18 SW がまだ制御している初回読み込みを再現
+      serverMode = 'v19-first-load';
+      await page.reload();
+      await page.waitForFunction(() => typeof CARDS !== 'undefined' && CARDS.length && typeof REG !== 'undefined' && REG);
+      const cachesOnFirstLoad = await page.evaluate(() => caches.keys());
+      assert.deepEqual(cachesOnFirstLoad, ['dmc08-v18-network-first-shell'], '初回更新表示は v18 SW 制御下であるべき');
+
+      await openCard(page, REPORTED_CARD);
+      const closeCheck = await assertCloseReachable(page, 'SW v18→v19 初回更新表示');
+      const scrollCheck = await page.evaluate(() => {
+        const s = document.getElementById('detailScroll');
+        const before = { scrollHeight: s.scrollHeight, clientHeight: s.clientHeight, scrollTop: s.scrollTop };
+        s.scrollTop = 200;
+        return { ...before, scrolledTop: s.scrollTop };
+      });
+      assert.ok(scrollCheck.scrollHeight > scrollCheck.clientHeight && scrollCheck.scrolledTop > 0, `初回更新表示で本文がスクロールできない ${JSON.stringify(scrollCheck)}`);
+      await assertCloseReachable(page, 'SW v18→v19 初回更新表示・スクロール後');
+      await saveScreenshot(page, 'sw-v18-first-load.png');
+
+      // 背景タップで閉じられること（.detail-sheet-frame の pointer-events: none が効いている）
+      await page.mouse.click(5, 5);
+      assert.equal(await isOpen(page), false, '初回更新表示で背景タップで閉じられない');
+
+      // v19 SW へ更新後、catalog.css?v=19 がプリキャッシュされること
+      serverMode = 'current';
+      await page.evaluate(() => {
+        window.__swUpdated = false;
+        const timer = setInterval(async () => {
+          const names = await caches.keys();
+          if (names.includes('dmc08-v19-detail-sheet-swipe') && !names.includes('dmc08-v18-network-first-shell') &&
+              navigator.serviceWorker.controller?.state === 'activated') {
+            window.__swUpdated = true;
+            clearInterval(timer);
+          }
+        }, 100);
+        navigator.serviceWorker.getRegistration().then(reg => reg?.update()).catch(console.error);
+      });
+      await page.waitForFunction(() => window.__swUpdated === true);
+      const hasVersionedCssCached = await page.evaluate(async url => {
+        const cache = await caches.open('dmc08-v19-detail-sheet-swipe');
+        return Boolean(await cache.match(url));
+      }, base + '/css/catalog.css?v=19');
+      assert.equal(hasVersionedCssCached, true, 'v19 SW に catalog.css?v=19 がプリキャッシュされていない');
+
+      assert.deepEqual(errors, []);
+      results.push({ swFirstLoad: { closeRect: closeCheck.rect, scrollCheck, hasVersionedCssCached } });
+      await context.close();
+    } finally {
+      serverMode = 'current';
+      await chromiumBrowser.close();
+    }
+  }
+
+  // 6. 防御的フォールバック: 旧版 catalog.css が混在しても max-h-[85vh] により × が画面外に出ずスクロール可能（WebKit）
+  {
+    const context = await browser.newContext({ ...phone, viewport: { width: 375, height: 480 }, serviceWorkers: 'block' });
+    context.setDefaultTimeout(10000);
+    await context.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.origin === base && url.pathname === '/css/catalog.css') {
+        return route.fulfill({ status: 200, contentType: 'text/css', body: oldCatalogCss });
+      }
+      if (url.origin === base) return route.continue();
+      if (url.hostname === 'dm.takaratomy.co.jp' && url.pathname.endsWith('.jpg')) {
+        return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: PLACEHOLDER_CARD_SVG });
+      }
+      return route.abort();
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(base + '/');
+    await page.waitForFunction(() => typeof CARDS !== 'undefined' && CARDS.length && typeof REG !== 'undefined' && REG);
+    await openCard(page, REPORTED_CARD);
+    const fallback = await page.evaluate(() => {
+      const sheet = document.getElementById('detailSheet').getBoundingClientRect();
+      const close = document.getElementById('detailCloseBtn').getBoundingClientRect();
+      const s = document.getElementById('detailScroll');
+      const scrollHeight = s.scrollHeight;
+      const clientHeight = s.clientHeight;
+      s.scrollTop = 200;
+      return {
+        sheetHeight: sheet.height,
+        closeTop: close.top,
+        closeBottom: close.bottom,
+        scrollHeight,
+        clientHeight,
+        scrolledTop: s.scrollTop,
+      };
+    });
+    assert.ok(fallback.closeTop >= 0 && fallback.closeBottom <= 480, `旧版CSS混在時に×が画面外に出た ${JSON.stringify(fallback)}`);
+    assert.ok(fallback.sheetHeight <= 480 * 0.85 + 1, `max-h-[85vh] フォールバックが効いていない ${JSON.stringify(fallback)}`);
+    assert.ok(fallback.scrollHeight > fallback.clientHeight && fallback.scrolledTop > 0, `旧版CSS混在時に本文がスクロールできない ${JSON.stringify(fallback)}`);
+    assert.deepEqual(errors, []);
+    results.push({ staleCssFallback: fallback });
     await context.close();
   }
 } finally {

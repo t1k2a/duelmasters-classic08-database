@@ -17,7 +17,7 @@ const REVALIDATE_PATHS = [
 const PRECACHE_REQUIRED = [
   './index.html',
   './css/tailwind.css',
-  './css/catalog.css',
+  './css/catalog.css?v=19',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
