@@ -69,6 +69,36 @@ body.catalog-page { height: 100vh; height: 100dvh; min-height: 0; overflow: hidd
 .catalog-page #textSearch { font-size: 16px; }
 .catalog-page #filterPanelBody select { min-width: 0; min-height: 32px; }
 .catalog-page #mobileCivTags button { min-height: 32px; }
+/*
+ * カード詳細ボトムシート (#150)。
+ * iOS Safari 等では vh が「ブラウザUIを畳んだ状態」の高さになり、URLバー表示中は
+ * 85vh が実際の可視領域を超えてヘッダーと×が画面外に出る。高さ上限を dvh と
+ * 「可視領域に追従する fixed オーバーレイの高さ (100%)」の小さい方で決め、
+ * ヘッダーが必ず可視領域に収まるようにする。
+ */
+.catalog-page .detail-sheet-frame { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; pointer-events: none; }
+.catalog-page .detail-sheet {
+  pointer-events: auto;
+  max-height: 85vh;
+  max-height: min(85vh, calc(100% - 12px - env(safe-area-inset-top, 0px)));
+  max-height: min(85dvh, calc(100% - 12px - env(safe-area-inset-top, 0px)));
+}
+.catalog-page .detail-sheet.is-dragging { will-change: transform; }
+.catalog-page .detail-sheet.is-settling { transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.catalog-page #detailSheetHeader { overscroll-behavior-y: contain; }
+.catalog-page #mobileDetail[data-analytics-panel="card_detail"] #detailSheetHeader { touch-action: pan-x pinch-zoom; }
+.catalog-page .detail-sheet-handle { width: 40px; height: 4px; margin: 8px auto 4px; border-radius: 9999px; background: #d1d5db; }
+.dark .catalog-page .detail-sheet-handle { background: #475569; }
+/* 下スワイプはカード詳細のみ。関連デッキレシピ表示ではハンドルを見せない（高さは維持）。 */
+.catalog-page #mobileDetail[data-analytics-panel="recipe"] .detail-sheet-handle { visibility: hidden; }
+/* 角丸にすると四隅がヒット判定から外れるため、44×44 の矩形全体を押せるよう角丸にしない。 */
+.catalog-page .detail-close-btn { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; height: 44px; margin: -8px -12px -8px -4px; }
+.catalog-page .detail-close-btn:hover { color: #374151; }
+.dark .catalog-page .detail-close-btn:hover { color: #e2e8f0; }
+.catalog-page .detail-sheet-scroll { padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); overscroll-behavior-y: contain; }
+@media (prefers-reduced-motion: reduce) {
+  .catalog-page .detail-sheet.is-settling { transition: none; }
+}
 .catalog-page [role="button"]:focus-visible, .catalog-page button:focus-visible, .catalog-page a:focus-visible, .catalog-page select:focus-visible { outline: 2px solid #6366f1; outline-offset: 2px; }
 .dark .catalog-page .bg-white, .dark .catalog-page .bg-gray-50 { background-color: #0f172a; }
 .dark .catalog-page .bg-gray-100, .dark .catalog-page .bg-slate-50 { background-color: #1e293b; }

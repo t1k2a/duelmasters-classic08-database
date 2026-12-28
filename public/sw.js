@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v18-network-first-shell';
+const CACHE_VERSION = 'v19-detail-sheet-swipe';
 const CACHE_PREFIX = 'dmc08-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 

@@ -31,7 +31,7 @@ const server = createServer(async (request, response) => {
       return;
     }
     if (relative === 'sw.js') {
-      const content = useOldWorker ? worker.replace('v18-network-first-shell', 'v17-analytics-consent') : worker;
+      const content = useOldWorker ? worker.replace('v19-detail-sheet-swipe', 'v18-network-first-shell') : worker;
       response.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' }).end(content);
       return;
     }
@@ -273,9 +273,9 @@ try {
   await controlledPage.evaluate(async () => { await navigator.serviceWorker.register('../sw.js'); });
   await controlledPage.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
   const cachedCards = [{ id: 'dm06-s08', name: '保存済みのボルメテウス' }];
-  assert((await controlledPage.evaluate(() => caches.keys())).includes('dmc08-v17-analytics-consent'));
+  assert((await controlledPage.evaluate(() => caches.keys())).includes('dmc08-v18-network-first-shell'));
   await controlledPage.evaluate(async ({ recipeUrl, catalogUrl, cards }) => {
-    const stale = await caches.open('dmc08-v17-analytics-consent');
+    const stale = await caches.open('dmc08-v18-network-first-shell');
     await stale.put(recipeUrl, new Response('old cached recipe', { headers: { 'Content-Type': 'text/html' } }));
     await stale.put(catalogUrl, new Response(JSON.stringify(cards), { headers: { 'Content-Type': 'application/json' } }));
   }, { recipeUrl: legacy + '/', catalogUrl: base + 'cards.json', cards: cachedCards });
@@ -286,7 +286,7 @@ try {
     window.workerUpdated = false;
     const checkCaches = setInterval(async () => {
       const names = await caches.keys();
-      if (names.includes('dmc08-v18-network-first-shell') && !names.includes('dmc08-v17-analytics-consent') &&
+      if (names.includes('dmc08-v19-detail-sheet-swipe') && !names.includes('dmc08-v18-network-first-shell') &&
           navigator.serviceWorker.controller?.state === 'activated') {
         window.workerUpdated = true;
         clearInterval(checkCaches);
@@ -324,7 +324,7 @@ try {
   await shellPage.goto(search);
   assert.equal(await revision.getAttribute('content'), 'updated');
   await shellPage.waitForFunction(async ({ indexUrl, catalogUrl }) => {
-    const cache = await caches.open('dmc08-v18-network-first-shell');
+    const cache = await caches.open('dmc08-v19-detail-sheet-swipe');
     const shell = await cache.match(indexUrl);
     return (await shell?.text())?.includes('name="qa-shell" content="updated"') && Boolean(await cache.match(catalogUrl));
   }, { indexUrl: base + 'index.html', catalogUrl: base + 'cards.json' });
