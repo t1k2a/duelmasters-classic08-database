@@ -120,12 +120,12 @@ test('activate removes only obsolete caches with this app prefix', async () => {
   let claimed = false;
   const context = vm.createContext({ URL, self: { registration: { scope: 'https://example.test/app/' },
     addEventListener: (name, fn) => { listeners[name] = fn; }, clients: { claim: () => { claimed = true; } } },
-    caches: { keys: async () => ['dmc08-v1', 'dmc08-v2', 'dmc08-v3', 'dmc08-v4', 'dmc08-v4-deck-progress', 'dmc08-v5-recipe-focus', 'dmc08-v6-shared-shop-links', 'dmc08-v7-deck-onboarding', 'dmc08-v7-panel-views', 'dmc08-v8-deck-onboarding-panel-views', 'dmc08-v9-analytics-storage-guard', 'dmc08-v10-lazy-recipes', 'dmc08-v11-recipe-detail', 'dmc08-v12-static-tailwind', 'dmc08-v13-cards-2009', 'dmc08-v14-announcements', 'dmc08-v15-card-co-adoption', 'dmc08-v16-card-thumbnails', 'dmc08-v17-analytics-consent', 'other-app-v3', 'dmc080-v1'], delete: async key => deleted.push(key) } });
+    caches: { keys: async () => ['dmc08-v1', 'dmc08-v2', 'dmc08-v3', 'dmc08-v4', 'dmc08-v4-deck-progress', 'dmc08-v5-recipe-focus', 'dmc08-v6-shared-shop-links', 'dmc08-v7-deck-onboarding', 'dmc08-v7-panel-views', 'dmc08-v8-deck-onboarding-panel-views', 'dmc08-v9-analytics-storage-guard', 'dmc08-v10-lazy-recipes', 'dmc08-v11-recipe-detail', 'dmc08-v12-static-tailwind', 'dmc08-v13-cards-2009', 'dmc08-v14-announcements', 'dmc08-v15-card-co-adoption', 'dmc08-v16-card-thumbnails', 'dmc08-v17-analytics-consent', 'dmc08-v18-network-first-shell', 'other-app-v3', 'dmc080-v1'], delete: async key => deleted.push(key) } });
   vm.runInContext(fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), context);
   let done;
   listeners.activate({ waitUntil: promise => { done = promise; } });
   await done;
-  assert.deepEqual(deleted, ['dmc08-v1', 'dmc08-v2', 'dmc08-v3', 'dmc08-v4', 'dmc08-v4-deck-progress', 'dmc08-v5-recipe-focus', 'dmc08-v6-shared-shop-links', 'dmc08-v7-deck-onboarding', 'dmc08-v7-panel-views', 'dmc08-v8-deck-onboarding-panel-views', 'dmc08-v9-analytics-storage-guard', 'dmc08-v10-lazy-recipes', 'dmc08-v11-recipe-detail', 'dmc08-v12-static-tailwind', 'dmc08-v13-cards-2009', 'dmc08-v14-announcements', 'dmc08-v15-card-co-adoption', 'dmc08-v16-card-thumbnails', 'dmc08-v17-analytics-consent']);
+  assert.deepEqual(deleted, ['dmc08-v1', 'dmc08-v2', 'dmc08-v3', 'dmc08-v4', 'dmc08-v4-deck-progress', 'dmc08-v5-recipe-focus', 'dmc08-v6-shared-shop-links', 'dmc08-v7-deck-onboarding', 'dmc08-v7-panel-views', 'dmc08-v8-deck-onboarding-panel-views', 'dmc08-v9-analytics-storage-guard', 'dmc08-v10-lazy-recipes', 'dmc08-v11-recipe-detail', 'dmc08-v12-static-tailwind', 'dmc08-v13-cards-2009', 'dmc08-v14-announcements', 'dmc08-v15-card-co-adoption', 'dmc08-v16-card-thumbnails', 'dmc08-v17-analytics-consent', 'dmc08-v18-network-first-shell']);
   assert.equal(claimed, true);
 });
 
@@ -231,7 +231,7 @@ test('recipe retry replaces Cache Storage using the refreshed response', async (
   listeners.fetch({ request, respondWith: promise => { response = promise; }, waitUntil: promise => { cached = promise; } });
   assert.equal(await response, fresh);
   await cached;
-  assert.deepEqual(writes, [['dmc08-v18-network-first-shell', request, { redirected: false }]]);
+  assert.deepEqual(writes, [['dmc08-v19-detail-sheet-swipe', request, { redirected: false }]]);
 });
 
 test('new service worker precache reloads the shell from the network', async () => {
@@ -245,4 +245,39 @@ test('new service worker precache reloads the shell from the network', async () 
   const index = 'https://example.test/app/index.html';
   assert.equal(await context.fetchForCache(index), fresh);
   assert.deepEqual(calls, [[index, 'reload']]);
+});
+
+test('versioned precached assets fall back across query mismatch when offline', async () => {
+  const listeners = {};
+  const cachedCss = new Response('cached-catalog-css');
+  const matchCalls = [];
+  const context = vm.createContext({
+    URL,
+    self: { registration: { scope: 'https://example.test/app/' }, addEventListener: (name, fn) => { listeners[name] = fn; } },
+    fetch: async () => { throw new Error('offline'); },
+    caches: {
+      match: async (req, opts) => {
+        matchCalls.push([req.url, Boolean(opts?.ignoreSearch)]);
+        if (opts?.ignoreSearch && req.url.startsWith('https://example.test/app/css/catalog.css')) return cachedCss;
+        return undefined;
+      },
+    },
+  });
+  vm.runInContext(fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), context);
+
+  // 切り戻し時のクエリなし catalog.css はオフライン時に ignoreSearch で v19 キャッシュへフォールバックする
+  let rollbackResp;
+  listeners.fetch({ request: { method: 'GET', url: 'https://example.test/app/css/catalog.css' }, respondWith: p => { rollbackResp = p; } });
+  assert.equal(await rollbackResp, cachedCss);
+  assert.deepEqual(matchCalls, [
+    ['https://example.test/app/css/catalog.css', false],
+    ['https://example.test/app/css/catalog.css', true],
+  ]);
+
+  // 対象外パスは ignoreSearch しない
+  matchCalls.length = 0;
+  let otherResp;
+  listeners.fetch({ request: { method: 'GET', url: 'https://example.test/app/other.css' }, respondWith: p => { otherResp = p; } });
+  assert.equal(await otherResp, undefined);
+  assert.deepEqual(matchCalls, [['https://example.test/app/other.css', false]]);
 });

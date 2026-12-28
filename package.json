@@ -33,6 +33,7 @@
     "test:e2e:recipe-detail": "node scripts/e2e-recipe-detail.mjs",
     "test:e2e:catalog": "node scripts/e2e-catalog.mjs",
     "test:e2e:deck-legality": "PLAYWRIGHT_BROWSERS_PATH=/tmp/pw-browsers node scripts/e2e-deck-legality.mjs",
+    "test:e2e:detail-sheet": "node scripts/e2e-detail-sheet.mjs",
     "scrape:recipes": "tsx src/scraper/scrape-recipes.ts",
     "scrape:recipes:sample": "LIMIT=30 tsx src/scraper/scrape-recipes.ts",
     "recipes:rematch": "tsx src/scraper/rematch-recipes.ts",
