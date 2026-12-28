@@ -246,3 +246,38 @@ test('new service worker precache reloads the shell from the network', async () 
   assert.equal(await context.fetchForCache(index), fresh);
   assert.deepEqual(calls, [[index, 'reload']]);
 });
+
+test('versioned precached assets fall back across query mismatch when offline', async () => {
+  const listeners = {};
+  const cachedCss = new Response('cached-catalog-css');
+  const matchCalls = [];
+  const context = vm.createContext({
+    URL,
+    self: { registration: { scope: 'https://example.test/app/' }, addEventListener: (name, fn) => { listeners[name] = fn; } },
+    fetch: async () => { throw new Error('offline'); },
+    caches: {
+      match: async (req, opts) => {
+        matchCalls.push([req.url, Boolean(opts?.ignoreSearch)]);
+        if (opts?.ignoreSearch && req.url.startsWith('https://example.test/app/css/catalog.css')) return cachedCss;
+        return undefined;
+      },
+    },
+  });
+  vm.runInContext(fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), context);
+
+  // 切り戻し時のクエリなし catalog.css はオフライン時に ignoreSearch で v19 キャッシュへフォールバックする
+  let rollbackResp;
+  listeners.fetch({ request: { method: 'GET', url: 'https://example.test/app/css/catalog.css' }, respondWith: p => { rollbackResp = p; } });
+  assert.equal(await rollbackResp, cachedCss);
+  assert.deepEqual(matchCalls, [
+    ['https://example.test/app/css/catalog.css', false],
+    ['https://example.test/app/css/catalog.css', true],
+  ]);
+
+  // 対象外パスは ignoreSearch しない
+  matchCalls.length = 0;
+  let otherResp;
+  listeners.fetch({ request: { method: 'GET', url: 'https://example.test/app/other.css' }, respondWith: p => { otherResp = p; } });
+  assert.equal(await otherResp, undefined);
+  assert.deepEqual(matchCalls, [['https://example.test/app/other.css', false]]);
+});

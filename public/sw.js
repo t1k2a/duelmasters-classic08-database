@@ -12,6 +12,10 @@ const REVALIDATE_PATHS = [
   './js/analytics.js',
   './js/analytics-config.js',
 ].map((p) => new URL(p, SCOPE).pathname);
+const VERSIONED_FALLBACK_PATHS = [
+  './css/catalog.css',
+  './js/detail-sheet-swipe.js',
+].map((p) => new URL(p, SCOPE).pathname);
 
 // 必須 app shell（1件でも失敗したら install を中断する）
 const PRECACHE_REQUIRED = [
@@ -224,6 +228,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // それ以外はネットワーク優先、失敗時のみキャッシュを試みる
-  event.respondWith(fetch(request).catch(() => caches.match(request)));
+  // それ以外はネットワーク優先、失敗時のみキャッシュを試みる。
+  // バージョン付きクエリで事前キャッシュした資産は、切り戻しや更新直後のオフラインでも
+  // クエリ違いの保存済みキャッシュへフォールバックする。
+  event.respondWith(
+    fetch(request).catch(() =>
+      caches.match(request).then((cached) =>
+        cached || (VERSIONED_FALLBACK_PATHS.includes(url.pathname)
+          ? caches.match(request, { ignoreSearch: true })
+          : undefined)
+      )
+    )
+  );
 });
