@@ -32,7 +32,10 @@ const server = createServer(async (request, response) => {
     }
     if (relative === 'sw.js') {
       const content = useOldWorker
-        ? worker.replace('v19-detail-sheet-swipe', 'v18-network-first-shell').replace('./css/catalog.css?v=19', './css/catalog.css')
+        ? worker
+            .replace('v19-detail-sheet-swipe', 'v18-network-first-shell')
+            .replace('./css/catalog.css?v=19', './css/catalog.css')
+            .replace("  './js/detail-sheet-swipe.js?v=19',\n", '')
         : worker;
       response.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' }).end(content);
       return;

@@ -229,10 +229,18 @@
       }
     }
 
+    function onDocumentTouchStart(event) {
+      if (gesture && event.touches.length !== 1) {
+        // 2本目の指がシート外（背景など）に加わった場合も複数指操作としてキャンセルする。
+        cancel();
+      }
+    }
+
     function onTransitionEnd(event) {
       if (event.target === sheet && event.propertyName === 'transform') clearSettle();
     }
 
+    document.addEventListener('touchstart', onDocumentTouchStart, { capture: true, passive: true });
     sheet.addEventListener('touchstart', onTouchStart, { passive: true });
     sheet.addEventListener('touchmove', onTouchMove, { passive: false });
     sheet.addEventListener('touchend', onTouchEnd, { passive: true });

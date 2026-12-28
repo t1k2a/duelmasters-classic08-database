@@ -25,6 +25,7 @@ const PRECACHE_REQUIRED = [
 
 // 任意（失敗してもキャッシュをベストエフォートで埋める）
 const PRECACHE_OPTIONAL = [
+  './js/detail-sheet-swipe.js?v=19',
   './meta.html',
   './ogp.png',
   './icons/icon-180.png',

@@ -413,8 +413,8 @@
 <!-- カード詳細 ボトムシート（全幅） -->
 <div id="mobileDetail" class="fixed inset-0 bg-black/50 z-30 hidden" onclick="closeDetail(event)">
   <!-- 可視領域（fixed inset-0）を基準に下寄せし、シートの高さ上限を親の高さから決める (#150) -->
-  <div id="detailSheetFrame" class="detail-sheet-frame absolute inset-0 flex items-end justify-center">
-    <div id="detailSheet" class="detail-sheet flex w-full max-w-[430px] flex-col bg-white rounded-t-2xl max-h-[85vh]" onclick="event.stopPropagation()">
+  <div id="detailSheetFrame" class="detail-sheet-frame pointer-events-none absolute inset-0 flex items-end justify-center">
+    <div id="detailSheet" class="detail-sheet flex w-full max-w-[430px] flex-col bg-white rounded-t-2xl max-h-[85vh]" style="pointer-events:auto" onclick="event.stopPropagation()">
       <div id="detailSheetHeader" class="shrink-0">
         <div class="detail-sheet-handle" aria-hidden="true"></div>
         <div class="flex justify-between items-start gap-3 px-5 pt-1 pb-3">
@@ -436,7 +436,7 @@
 <script src="js/shop-links.js"></script>
 <script src="js/deck-legality.js"></script>
 <script src="js/card-co-adoption.js"></script>
-<script src="js/detail-sheet-swipe.js"></script>
+<script src="js/detail-sheet-swipe.js?v=19"></script>
 <script src="js/recipe-static-pages.js" defer></script>
 <script>
 const RENDER_PAGE = 100;

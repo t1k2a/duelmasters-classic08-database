@@ -40,7 +40,8 @@ assert.ok(!oldCatalogCss.includes('.detail-sheet') && !oldCatalogCss.includes('.
 const oldIndexHtml = currentIndexHtml.replace('css/catalog.css?v=19', 'css/catalog.css');
 const oldWorkerJs = currentWorkerJs
   .replace('v19-detail-sheet-swipe', 'v18-network-first-shell')
-  .replace('./css/catalog.css?v=19', './css/catalog.css');
+  .replace('./css/catalog.css?v=19', './css/catalog.css')
+  .replace("  './js/detail-sheet-swipe.js?v=19',\n", '');
 
 // 'current' | 'v18' | 'v19-first-load'
 let serverMode = 'current';
@@ -378,6 +379,19 @@ try {
       await expectState('multi-touch', true);
     }
 
+    // 複数指（2本目がシート外の背景に加わって先に離れた場合も中止し、最初の指で引き続けても閉じない）
+    {
+      const el = page.locator('#detailName');
+      const backdrop = page.locator('#mobileDetail');
+      await el.dispatchEvent('touchstart', { touches: [touchAt(100, 40, 1)], changedTouches: [touchAt(100, 40, 1)], bubbles: true, cancelable: true });
+      await el.dispatchEvent('touchmove', { touches: [touchAt(100, 60, 1)], changedTouches: [touchAt(100, 60, 1)], bubbles: true, cancelable: true });
+      await backdrop.dispatchEvent('touchstart', { touches: [touchAt(100, 60, 1), touchAt(10, 10, 2)], changedTouches: [touchAt(10, 10, 2)], bubbles: true, cancelable: true });
+      await backdrop.dispatchEvent('touchend', { touches: [touchAt(100, 60, 1)], changedTouches: [touchAt(10, 10, 2)], bubbles: true, cancelable: true });
+      await el.dispatchEvent('touchmove', { touches: [touchAt(100, 220, 1)], changedTouches: [touchAt(100, 220, 1)], bubbles: true, cancelable: true });
+      await el.dispatchEvent('touchend', { touches: [], changedTouches: [touchAt(100, 220, 1)], bubbles: true, cancelable: true });
+      await expectState('multi-touch-outside-sheet', true);
+    }
+
     // 本文の途中から → 閉じない。途中で最上部に到達しても閉じない。次のスワイプで閉じる。
     await page.evaluate(() => {
       const cell = document.querySelector('#detailBody table td');
@@ -542,14 +556,18 @@ try {
         navigator.serviceWorker.getRegistration().then(reg => reg?.update()).catch(console.error);
       });
       await page.waitForFunction(() => window.__swUpdated === true);
-      const hasVersionedCssCached = await page.evaluate(async url => {
+      const precached = await page.evaluate(async ({ cssUrl, jsUrl }) => {
         const cache = await caches.open('dmc08-v19-detail-sheet-swipe');
-        return Boolean(await cache.match(url));
-      }, base + '/css/catalog.css?v=19');
-      assert.equal(hasVersionedCssCached, true, 'v19 SW に catalog.css?v=19 がプリキャッシュされていない');
+        return {
+          hasVersionedCssCached: Boolean(await cache.match(cssUrl)),
+          hasSwipeScriptCached: Boolean(await cache.match(jsUrl)),
+        };
+      }, { cssUrl: base + '/css/catalog.css?v=19', jsUrl: base + '/js/detail-sheet-swipe.js?v=19' });
+      assert.equal(precached.hasVersionedCssCached, true, 'v19 SW に catalog.css?v=19 がプリキャッシュされていない');
+      assert.equal(precached.hasSwipeScriptCached, true, 'v19 SW に detail-sheet-swipe.js?v=19 がプリキャッシュされていない');
 
       assert.deepEqual(errors, []);
-      results.push({ swFirstLoad: { closeRect: closeCheck.rect, scrollCheck, hasVersionedCssCached } });
+      results.push({ swFirstLoad: { closeRect: closeCheck.rect, scrollCheck, ...precached } });
       await context.close();
     } finally {
       serverMode = 'current';
@@ -597,8 +615,11 @@ try {
     assert.ok(fallback.closeTop >= 0 && fallback.closeBottom <= 480, `旧版CSS混在時に×が画面外に出た ${JSON.stringify(fallback)}`);
     assert.ok(fallback.sheetHeight <= 480 * 0.85 + 1, `max-h-[85vh] フォールバックが効いていない ${JSON.stringify(fallback)}`);
     assert.ok(fallback.scrollHeight > fallback.clientHeight && fallback.scrolledTop > 0, `旧版CSS混在時に本文がスクロールできない ${JSON.stringify(fallback)}`);
+    // 旧版 CSS でも HTML 側の pointer-events-none / pointer-events:auto により背景タップで閉じられること
+    await page.mouse.click(5, 5);
+    assert.equal(await isOpen(page), false, '旧版CSS混在時に背景タップで閉じられない');
     assert.deepEqual(errors, []);
-    results.push({ staleCssFallback: fallback });
+    results.push({ staleCssFallback: { ...fallback, backdropTapClosed: true } });
     await context.close();
   }
 } finally {
