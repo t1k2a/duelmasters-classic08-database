@@ -1,15 +1,4 @@
-/**
- * カード詳細ボトムシートの可視領域補正と下スワイプ閉じる (#150)。
- *
- * - 可視領域補正: iOS Safari 等で fixed オーバーレイより visualViewport が小さい
- *   （URLバー・キーボード等）場合のみ、シート枠を visualViewport に合わせて
- *   ヘッダーと×ボタンが画面外に出ないようにする。ピンチズーム中（scale > 1.01）は介入しない。
- * - 下スワイプ閉じる: 1本指で、ヘッダー（ハンドル含む）または最上部までスクロール済みの本文から
- *   始めた下方向のドラッグだけを扱う。本文の途中から始めたジェスチャーは通常スクロールに任せる。
- * - ドラッグ成立後にのみ preventDefault し、上方向・横方向のスクロール、ピンチズーム、
- *   ボタン・リンク等の既存操作は妨げない。
- * - 閾値以上で指を離すと onClose() を呼び、未満・キャンセル・複数指では元の位置へ戻す。
- */
+/** カード詳細の可視領域補正、2段階の高さ切り替え、下スワイプによる終了。 */
 (function () {
   'use strict';
 
@@ -43,6 +32,10 @@
     return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
 
+  function reachedDistance(distance, gap) {
+    return distance >= Math.max(DIRECTION_SLOP, Math.min(50, gap / 2));
+  }
+
   function createDetailSheetSwipe(options) {
     const overlay = options.overlay || null;
     const frame = options.frame || null;
@@ -59,6 +52,90 @@
     let settleTimer = 0;
     let viewportRaf = 0;
 
+    const toggle = options.toggle;
+    const handle = header.querySelector('.detail-sheet-handle');
+    const coarse = window.matchMedia('(pointer: coarse)');
+    const storageKey = 'dmc08:detailHeight:v1';
+    let full = false;
+    let enabled = false;
+    let resizeRaf = 0;
+    let suppressTap = false;
+    try {
+      full = sessionStorage.getItem(storageKey) === 'full';
+    } catch { /* 保存不可の場合もページ内の選択は保持する。 */ }
+
+    function applyMode() {
+      if (enabled) sheet.dataset.height = full ? 'full' : 'normal';
+      else delete sheet.dataset.height;
+      if (!toggle || !handle) return;
+      toggle.hidden = !enabled;
+      if (enabled) {
+        if (!toggle.contains(handle)) toggle.append(handle);
+        toggle.setAttribute('aria-label', full ? 'カード詳細を通常の高さに戻す' : 'カード詳細を全画面にする');
+      } else if (toggle.contains(handle)) {
+        toggle.after(handle);
+      }
+    }
+
+    function syncMode() {
+      const active = Boolean(toggle && handle && frame && coarse.matches && isEnabled()
+        && getComputedStyle(sheet).getPropertyValue('--supports-sheet-height').trim() === '1');
+      if (active === enabled) return;
+      reset();
+      enabled = active;
+      applyMode();
+    }
+
+    // 短い本文では通常高が上限より低いため、実際のレイアウトから両端を決める。
+    function measure() {
+      const top = scroller.scrollTop;
+      if (full) sheet.dataset.height = 'normal';
+      const normal = sheet.getBoundingClientRect().height;
+      if (full) sheet.dataset.height = 'full';
+      scroller.scrollTop = top;
+      const max = frame.getBoundingClientRect().height;
+      return { top, normal, max, start: full ? max : normal };
+    }
+
+    function setHeight(height, top) {
+      sheet.style.setProperty('--sheet-height', height + 'px');
+      sheet.classList.add('is-resizing');
+      scroller.scrollTop = top;
+    }
+
+    function finishResize(bounds, next) {
+      cancelAnimationFrame(resizeRaf);
+      resizeRaf = 0;
+      sheet.classList.remove('is-dragging');
+      const start = sheet.getBoundingClientRect().height;
+      const end = next ? bounds.max : bounds.normal;
+      setHeight(start, bounds.top);
+      restoreTop = bounds.top;
+      if (full !== next) {
+        full = next;
+        applyMode();
+        try { sessionStorage.setItem(storageKey, sheet.dataset.height); } catch { /* メモリで継続 */ }
+      }
+      if (prefersReducedMotion() || Math.abs(start - end) < 0.5) {
+        clearSettle();
+        scroller.scrollTop = bounds.top;
+        return;
+      }
+      sheet.classList.add('is-settling');
+      void sheet.offsetHeight;
+      setHeight(end, bounds.top);
+      settleTimer = setTimeout(clearSettle, SETTLE_FALLBACK_MS);
+    }
+
+    // 指のドラッグに続く合成クリックだけを抑止し、別のポインター操作には持ち越さない。
+    toggle?.addEventListener('pointerdown', () => { suppressTap = false; });
+    toggle?.addEventListener('click', event => {
+      if (!enabled || gesture || (event.detail && suppressTap)) return;
+      clearSettle();
+      finishResize(measure(), !full);
+    });
+    coarse.addEventListener('change', syncMode);
+
     function clearViewportOverride() {
       if (!frame) return;
       frame.style.top = '';
@@ -68,6 +145,7 @@
 
     function syncViewport() {
       if (!overlay || !frame) return;
+      syncMode();
       if (!isOpen()) {
         clearViewportOverride();
         return;
@@ -100,6 +178,7 @@
       viewportRaf = window.requestAnimationFrame(() => {
         viewportRaf = 0;
         syncViewport();
+        if (gesture?.bounds && frame.getBoundingClientRect().height !== gesture.bounds.max) reset();
       });
     }
 
@@ -107,10 +186,14 @@
       sheet.style.transform = px > 0 ? `translate3d(0, ${px}px, 0)` : '';
     }
 
+    let restoreTop = null;
     function clearSettle() {
       clearTimeout(settleTimer);
       settleTimer = 0;
-      sheet.classList.remove('is-settling');
+      sheet.classList.remove('is-settling', 'is-resizing');
+      sheet.style.removeProperty('--sheet-height');
+      if (restoreTop !== null) scroller.scrollTop = restoreTop;
+      restoreTop = null;
     }
 
     function settle() {
@@ -128,12 +211,17 @@
     }
 
     function cancel() {
-      const wasDragging = Boolean(gesture && gesture.dragging);
+      const current = gesture;
       gesture = null;
-      if (wasDragging) settle();
+      suppressTap = true;
+      if (!current?.dragging) return;
+      if (current.resize) finishResize(current.bounds, full);
+      else settle();
     }
 
     function reset() {
+      cancelAnimationFrame(resizeRaf);
+      resizeRaf = 0;
       gesture = null;
       clearSettle();
       sheet.classList.remove('is-dragging');
@@ -156,16 +244,21 @@
         return;
       }
       gesture = null;
-      if (!isEnabled() || isZoomed() || hasTextSelection()) return;
+      suppressTap = false;
+      if (!isEnabled() || isZoomed() || hasTextSelection()) {
+        suppressTap = true;
+        return;
+      }
       const rawTarget = event.target;
       // iOS Safari 等ではテキストノードが target になることがあるため親要素へフォールバックする。
       const target = rawTarget instanceof Element ? rawTarget : rawTarget && rawTarget.parentElement;
-      if (!target || target.closest(INTERACTIVE_SELECTOR)) return;
+      if (!target || (target.closest(INTERACTIVE_SELECTOR) && !toggle?.contains(target))) return;
       const fromHeader = header.contains(target);
       if (!fromHeader && !(scroller.contains(target) && scroller.scrollTop <= 0)) return;
       const touch = event.touches[0];
       clearSettle();
       gesture = {
+        bounds: enabled ? measure() : null,
         identifier: touch.identifier,
         startX: touch.clientX,
         startY: touch.clientY,
@@ -193,19 +286,32 @@
         if (Math.abs(dx) < DIRECTION_SLOP && Math.abs(dy) < DIRECTION_SLOP) {
           return;
         }
-        const downward = dy > 0 && dy >= Math.abs(dx);
-        if (!downward || !canDragFromBody(gesture.fromHeader)) {
-          // 上方向・横方向、またはスクロールが始まった後は通常の操作に任せる。
+        suppressTap = true;
+        const expand = enabled && !full && gesture.fromHeader && dy < 0;
+        if (Math.abs(dx) > Math.abs(dy) || (!expand && dy <= 0) || !canDragFromBody(gesture.fromHeader)) {
           gesture = null;
           return;
         }
+        gesture.resize = expand || (enabled && full);
+        gesture.direction = expand ? -1 : 1;
         gesture.dragging = true;
         clearSettle();
         sheet.classList.add('is-dragging');
       }
 
       if (event.cancelable) event.preventDefault();
-      gesture.offset = Math.max(0, dy);
+      gesture.offset = dy;
+      if (gesture.resize) {
+        if (!resizeRaf) {
+          resizeRaf = requestAnimationFrame(() => {
+            resizeRaf = 0;
+            if (!gesture?.resize) return;
+            const { start, normal, max, top } = gesture.bounds;
+            setHeight(Math.max(normal, Math.min(max, start - gesture.offset)), top);
+          });
+        }
+        return;
+      }
       setOffset(gesture.offset);
     }
 
@@ -220,7 +326,13 @@
       gesture = null;
       if (!current.dragging) return;
       const touch = findTouch(event.changedTouches, current.identifier);
-      const offset = touch ? Math.max(0, touch.clientY - current.startY) : current.offset;
+      const offset = touch ? touch.clientY - current.startY : current.offset;
+      if (current.resize) {
+        const { max, normal } = current.bounds;
+        const change = reachedDistance(offset * current.direction, max - normal);
+        finishResize(current.bounds, change ? !full : full);
+        return;
+      }
       if (offset >= threshold) {
         reset();
         onClose();
@@ -237,7 +349,7 @@
     }
 
     function onTransitionEnd(event) {
-      if (event.target === sheet && event.propertyName === 'transform') clearSettle();
+      if (event.target === sheet && ['transform', 'height'].includes(event.propertyName)) clearSettle();
     }
 
     document.addEventListener('touchstart', onDocumentTouchStart, { capture: true, passive: true });
@@ -259,5 +371,6 @@
     return { reset, syncViewport, threshold };
   }
 
+  createDetailSheetSwipe.reachedDistance = reachedDistance;
   window.createDetailSheetSwipe = createDetailSheetSwipe;
 })();

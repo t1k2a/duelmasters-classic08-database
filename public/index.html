@@ -17,7 +17,7 @@
   <meta name="twitter:description" content="デュエル・マスターズ クラシック08環境のカード検索・デッキビルダー。2,251種類を収録。">
   <meta name="twitter:image" content="https://t1k2a.github.io/duelmasters-classic08-database/ogp.png">
   <link rel="stylesheet" href="css/tailwind.css">
-  <link rel="stylesheet" href="css/catalog.css?v=19">
+  <link rel="stylesheet" href="css/catalog.css?v=20">
   <script src="js/announcements.js" defer></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -416,6 +416,7 @@
   <div id="detailSheetFrame" class="detail-sheet-frame pointer-events-none absolute inset-0 flex items-end justify-center">
     <div id="detailSheet" class="detail-sheet flex w-full max-w-[430px] flex-col bg-white rounded-t-2xl max-h-[85vh]" style="pointer-events:auto" onclick="event.stopPropagation()">
       <div id="detailSheetHeader" class="shrink-0">
+        <button id="detailHeightToggle" type="button" hidden></button>
         <div class="detail-sheet-handle" aria-hidden="true"></div>
         <div class="flex justify-between items-start gap-3 px-5 pt-1 pb-3">
           <h2 id="detailName" tabindex="-1" class="font-bold text-base leading-snug min-w-0 break-words pt-1"></h2>
@@ -436,7 +437,7 @@
 <script src="js/shop-links.js"></script>
 <script src="js/deck-legality.js"></script>
 <script src="js/card-co-adoption.js"></script>
-<script src="js/detail-sheet-swipe.js?v=19"></script>
+<script src="js/detail-sheet-swipe.js?v=20"></script>
 <script src="js/recipe-static-pages.js" defer></script>
 <script>
 const RENDER_PAGE = 100;
@@ -1372,6 +1373,7 @@ window.detailSheetSwipe = window.createDetailSheetSwipe?.({
   overlay: document.getElementById('mobileDetail'),
   frame: document.getElementById('detailSheetFrame'),
   sheet: document.getElementById('detailSheet'),
+  toggle: document.getElementById('detailHeightToggle'),
   header: document.getElementById('detailSheetHeader'),
   scroller: document.getElementById('detailScroll'),
   threshold: 100,
