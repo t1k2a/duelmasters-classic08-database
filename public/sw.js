@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v19-detail-sheet-swipe';
+const CACHE_VERSION = 'v20-detail-height';
 const CACHE_PREFIX = 'dmc08-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 
@@ -21,7 +21,7 @@ const VERSIONED_FALLBACK_PATHS = [
 const PRECACHE_REQUIRED = [
   './index.html',
   './css/tailwind.css',
-  './css/catalog.css?v=19',
+  './css/catalog.css?v=20',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -29,7 +29,7 @@ const PRECACHE_REQUIRED = [
 
 // 任意（失敗してもキャッシュをベストエフォートで埋める）
 const PRECACHE_OPTIONAL = [
-  './js/detail-sheet-swipe.js?v=19',
+  './js/detail-sheet-swipe.js?v=20',
   './meta.html',
   './ogp.png',
   './icons/icon-180.png',

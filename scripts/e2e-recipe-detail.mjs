@@ -33,9 +33,9 @@ const server = createServer(async (request, response) => {
     if (relative === 'sw.js') {
       const content = useOldWorker
         ? worker
-            .replace('v19-detail-sheet-swipe', 'v18-network-first-shell')
-            .replace('./css/catalog.css?v=19', './css/catalog.css')
-            .replace("  './js/detail-sheet-swipe.js?v=19',\n", '')
+            .replace('v20-detail-height', 'v18-network-first-shell')
+            .replace('./css/catalog.css?v=20', './css/catalog.css')
+            .replace("  './js/detail-sheet-swipe.js?v=20',\n", '')
         : worker;
       response.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' }).end(content);
       return;
@@ -291,7 +291,7 @@ try {
     window.workerUpdated = false;
     const checkCaches = setInterval(async () => {
       const names = await caches.keys();
-      if (names.includes('dmc08-v19-detail-sheet-swipe') && !names.includes('dmc08-v18-network-first-shell') &&
+      if (names.includes('dmc08-v20-detail-height') && !names.includes('dmc08-v18-network-first-shell') &&
           navigator.serviceWorker.controller?.state === 'activated') {
         window.workerUpdated = true;
         clearInterval(checkCaches);
@@ -329,7 +329,7 @@ try {
   await shellPage.goto(search);
   assert.equal(await revision.getAttribute('content'), 'updated');
   await shellPage.waitForFunction(async ({ indexUrl, catalogUrl }) => {
-    const cache = await caches.open('dmc08-v19-detail-sheet-swipe');
+    const cache = await caches.open('dmc08-v20-detail-height');
     const shell = await cache.match(indexUrl);
     return (await shell?.text())?.includes('name="qa-shell" content="updated"') && Boolean(await cache.match(catalogUrl));
   }, { indexUrl: base + 'index.html', catalogUrl: base + 'cards.json' });

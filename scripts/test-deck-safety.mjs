@@ -231,7 +231,7 @@ test('recipe retry replaces Cache Storage using the refreshed response', async (
   listeners.fetch({ request, respondWith: promise => { response = promise; }, waitUntil: promise => { cached = promise; } });
   assert.equal(await response, fresh);
   await cached;
-  assert.deepEqual(writes, [['dmc08-v19-detail-sheet-swipe', request, { redirected: false }]]);
+  assert.deepEqual(writes, [['dmc08-v20-detail-height', request, { redirected: false }]]);
 });
 
 test('new service worker precache reloads the shell from the network', async () => {
@@ -265,7 +265,7 @@ test('versioned precached assets fall back across query mismatch when offline', 
   });
   vm.runInContext(fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), context);
 
-  // 切り戻し時のクエリなし catalog.css はオフライン時に ignoreSearch で v19 キャッシュへフォールバックする
+  // 切り戻し時のクエリなし catalog.css はオフライン時に ignoreSearch で v20 キャッシュへフォールバックする
   let rollbackResp;
   listeners.fetch({ request: { method: 'GET', url: 'https://example.test/app/css/catalog.css' }, respondWith: p => { rollbackResp = p; } });
   assert.equal(await rollbackResp, cachedCss);

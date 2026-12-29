@@ -37,13 +37,13 @@ const currentCatalogCss = await fs.readFile(path.join(root, 'css/catalog.css'), 
 const currentWorkerJs = await fs.readFile(path.join(root, 'sw.js'), 'utf8');
 const oldCatalogCss = currentCatalogCss.replace(/\/\*\s*\n\s*\* カード詳細ボトムシート \(#150\)[\s\S]*?(?=\.catalog-page \[role="button"\]:focus-visible)/, '');
 assert.ok(!oldCatalogCss.includes('.detail-sheet') && !oldCatalogCss.includes('.detail-close-btn'), '旧版 catalog.css フィクスチャから #150 ルールを除外できていない');
-const oldIndexHtml = currentIndexHtml.replace('css/catalog.css?v=19', 'css/catalog.css');
+const oldIndexHtml = currentIndexHtml.replace('css/catalog.css?v=20', 'css/catalog.css');
 const oldWorkerJs = currentWorkerJs
-  .replace('v19-detail-sheet-swipe', 'v18-network-first-shell')
-  .replace('./css/catalog.css?v=19', './css/catalog.css')
-  .replace("  './js/detail-sheet-swipe.js?v=19',\n", '');
+  .replace('v20-detail-height', 'v18-network-first-shell')
+  .replace('./css/catalog.css?v=20', './css/catalog.css')
+  .replace("  './js/detail-sheet-swipe.js?v=20',\n", '');
 
-// 'current' | 'v18' | 'v19-first-load'
+// 'current' | 'v18' | 'v20-first-load'
 let serverMode = 'current';
 
 const server = http.createServer(async (req, res) => {
@@ -51,7 +51,7 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/js/analytics-config.js') return res.writeHead(200, { 'Content-Type': 'text/javascript' }).end('window.__GA_ID__="";');
     if (url.pathname === '/sw.js') {
-      const body = (serverMode === 'v18' || serverMode === 'v19-first-load') ? oldWorkerJs : currentWorkerJs;
+      const body = (serverMode === 'v18' || serverMode === 'v20-first-load') ? oldWorkerJs : currentWorkerJs;
       return res.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' }).end(body);
     }
     if ((url.pathname === '/' || url.pathname === '/index.html') && serverMode === 'v18') {
@@ -60,7 +60,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/css/catalog.css' && serverMode === 'v18') {
       return res.writeHead(200, { 'Content-Type': 'text/css', 'Cache-Control': 'no-store' }).end(oldCatalogCss);
     }
-    if (url.pathname === '/css/catalog.css' && serverMode === 'v19-first-load' && !url.searchParams.has('v')) {
+    if (url.pathname === '/css/catalog.css' && serverMode === 'v20-first-load' && !url.searchParams.has('v')) {
       return res.writeHead(200, { 'Content-Type': 'text/css', 'Cache-Control': 'no-store' }).end(oldCatalogCss);
     }
     const filename = path.resolve(root, '.' + (url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname));
@@ -180,6 +180,56 @@ async function newPage(browser, viewport, extra = {}) {
 const browser = await webkit.launch({ headless: true });
 const results = [];
 try {
+  // 実際のスクロールとブラウザが生成するクリックを含むタッチ操作。
+  const chrome = await chromium.launch({
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
+  });
+  try {
+    const pixel = devices['Pixel 7'];
+    const { page, context, errors } = await newPage(chrome, pixel.viewport, pixel);
+    const cdp = await context.newCDPSession(page);
+    async function drag(selector, dy) {
+      const box = await page.locator(selector).boundingBox();
+      const x = box.x + box.width / 2;
+      const y = box.y + Math.min(box.height / 2, 150);
+      const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+      await send('touchStart', [{ x, y }]);
+      for (let i = 1; i <= 8; i++) await send('touchMove', [{ x, y: y + dy * i / 8 }]);
+      await send('touchEnd', []);
+      await waitSettled(page);
+    }
+    await openCard(page, REPORTED_CARD);
+    const sheet = page.locator('#detailSheet');
+    const normal = await sheet.boundingBox();
+    await saveScreenshot(page, 'pixel-normal.png');
+    await drag('#detailHeightToggle', -90);
+    const full = await sheet.boundingBox();
+    assert.ok(Math.abs(full.y) <= 1 && Math.abs(full.height - pixel.viewport.height) <= 1, JSON.stringify(full));
+    await saveScreenshot(page, 'pixel-full.png');
+    // タッチで展開した直後でも、マウスで縮小して再展開できる。
+    const heightToggle = page.locator('#detailHeightToggle');
+    await heightToggle.click();
+    await waitSettled(page);
+    assert.equal(await sheet.getAttribute('data-height'), 'normal');
+    await heightToggle.click();
+    await waitSettled(page);
+    assert.equal(await sheet.getAttribute('data-height'), 'full');
+    await drag('#detailScroll', -110);
+    const scroll = await page.locator('#detailScroll').evaluate(el => el.scrollTop);
+    assert.ok(scroll > 0);
+    await drag('#detailHeightToggle', 130);
+    assert.equal(await sheet.getAttribute('data-height'), 'normal');
+    assert.deepEqual(await sheet.boundingBox(), normal);
+    await page.locator('#detailHeightToggle').tap();
+    await waitSettled(page);
+    assert.equal(await sheet.getAttribute('data-height'), 'full');
+    assert.deepEqual(errors, []);
+    results.push({ pixel: { normal, full, scroll } });
+    await context.close();
+  } finally {
+    await chrome.close();
+  }
+
   // 1. 各ビューポートで ×ボタンが常に押せる
   for (const { name, viewport } of VIEWPORTS) {
     for (const theme of ['light', 'dark']) {
@@ -296,6 +346,114 @@ try {
     await context.close();
   }
 
+  // 1d. 同じ「開いている」状態でも、枠との位置関係から通常・全画面を区別する。
+  {
+    const { context, page, errors } = await newPage(browser, { width: 375, height: 480 });
+    const toggle = page.locator('#detailHeightToggle');
+    const body = page.locator('#detailScroll');
+    const geometry = () => page.evaluate(() => {
+      const sheet = document.getElementById('detailSheet');
+      const rect = sheet.getBoundingClientRect();
+      const frame = document.getElementById('detailSheetFrame').getBoundingClientRect();
+      return {
+        state: sheet.dataset.height, topGap: rect.top - frame.top, bottomGap: frame.bottom - rect.bottom,
+        radius: getComputedStyle(sheet).borderTopLeftRadius,
+        scroll: document.getElementById('detailScroll').scrollTop,
+      };
+    });
+    const check = async state => {
+      await waitSettled(page);
+      const rect = await geometry();
+      assert.equal(rect.state, state, JSON.stringify(rect));
+      assert.ok(Math.abs(rect.bottomGap) <= 1, JSON.stringify(rect));
+      if (state === 'full') {
+        assert.ok(Math.abs(rect.topGap) <= 1, JSON.stringify(rect));
+        assert.equal(rect.radius, '0px');
+      } else {
+        assert.ok(Math.abs(rect.topGap - 72) <= 1, JSON.stringify(rect));
+      }
+      return rect;
+    };
+    await openCard(page, REPORTED_CARD);
+    const normal = await check('normal');
+    const hit = await toggle.boundingBox();
+    assert.ok(hit && hit.width >= 44 && hit.height >= 44, JSON.stringify(hit));
+    await swipe(page, '#detailBody img', { dy: -60 });
+    await check('normal');
+    await swipe(page, '#detailName', { dy: -60, finish: 'cancel' });
+    await check('normal');
+    await swipe(page, '#detailName', { dy: -35 });
+    await check('normal');
+    let midway;
+    await swipe(page, '.detail-sheet-handle', {
+      dy: -36,
+      during: async () => {
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
+        midway = await geometry();
+        assert.ok(Math.abs(midway.topGap - 54) <= 1 && Math.abs(midway.bottomGap) <= 1, JSON.stringify(midway));
+        await saveScreenshot(page, 'height-drag.png');
+      },
+    });
+    const full = await check('full');
+    await assertCloseReachable(page, '全画面');
+    await saveScreenshot(page, 'height-full.png');
+    await swipe(page, '#detailName', { dy: 35 });
+    await check('full');
+    await swipe(page, '#detailBody img', { dy: 36 });
+    await check('normal');
+    await saveScreenshot(page, 'height-restored.png');
+    await swipe(page, '#detailName', { dy: -37 });
+    await check('full');
+    await swipe(page, '#detailName', { dy: 101 });
+    await check('normal');
+    await swipe(page, '#detailName', { dy: 99 });
+    await check('normal');
+    await swipe(page, '#detailName', { dy: 100 });
+    assert.equal(await isOpen(page), false);
+
+    await openCard(page, REPORTED_CARD);
+    await body.evaluate(el => { el.scrollTop = 100; });
+    await toggle.tap();
+    assert.equal((await check('full')).scroll, 100);
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    assert.equal((await check('normal')).scroll, 100);
+    await page.keyboard.press('Space');
+    await page.evaluate(() => {
+      const sheet = document.getElementById('detailSheet');
+      const scroller = document.getElementById('detailScroll');
+      if (!sheet.classList.contains('is-settling')) throw new Error('高さ遷移中に is-settling が付与されていない');
+      scroller.scrollTop = 180;
+    });
+    assert.equal((await check('full')).scroll, 180);
+    assert.ok(await toggle.evaluate(el => document.activeElement === el));
+    await page.locator('#detailRecipeButton button').click();
+    await page.locator('#mobileDetail[data-analytics-panel=recipe]').waitFor();
+    assert.equal(await toggle.isVisible(), false);
+    await page.locator('#detailBackBtn').click();
+    await check('full');
+    await page.locator('#detailCloseBtn').click();
+    await openCard(page, 'dm01-s03');
+    await check('full');
+    await page.reload();
+    await page.waitForFunction(() => typeof CARDS !== 'undefined' && CARDS.length && typeof REG !== 'undefined' && REG);
+    await openCard(page, REPORTED_CARD);
+    await check('full');
+    await page.evaluate(() => document.documentElement.classList.add('dark'));
+    await saveScreenshot(page, 'height-full-dark.png');
+    await page.setViewportSize({ width: 812, height: 340 });
+    await check('full');
+    await assertCloseReachable(page, '全画面・横向き');
+    await saveScreenshot(page, 'height-landscape.png');
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await check('full');
+    await assertCloseReachable(page, '全画面・タブレット');
+    await saveScreenshot(page, 'height-tablet.png');
+    assert.deepEqual(errors, []);
+    results.push({ heightTransition: { normal, midway, full, hit } });
+    await context.close();
+  }
+
   // 2. 下スワイプの判定（iPhone 13 Mini）
   {
     const { context, page, errors } = await newPage(browser, phone.viewport);
@@ -347,6 +505,10 @@ try {
     // 上方向・横方向
     await swipe(page, '#detailName', { dy: -(THRESHOLD + 30) });
     await expectState('upward', true);
+    assert.equal(await page.locator('#detailSheet').getAttribute('data-height'), 'full');
+    await swipe(page, '#detailName', { dy: THRESHOLD + 30 });
+    await expectState('down-from-full', true);
+    assert.equal(await page.locator('#detailSheet').getAttribute('data-height'), 'normal');
     await swipe(page, '#detailName', { dx: THRESHOLD + 40, dy: 20 });
     await expectState('horizontal', true);
 
@@ -491,7 +653,7 @@ try {
 
   // 5. v18 Service Worker キャッシュが残った状態での初回更新表示（Chromium）
   // v18 は HTML がネットワーク優先・旧 catalog.css がキャッシュ優先のため、
-  // v19 有効化前の初回表示でも新 catalog.css?v=19 が取得され、×(44×44)・本文スクロール・背景タップが正常動作することを検証する。
+  // v20 有効化前の初回表示でも新 catalog.css?v=20 が取得され、×(44×44)・本文スクロール・背景タップが正常動作することを検証する。
   {
     const chromiumBrowser = await chromium.launch({
       headless: true,
@@ -519,14 +681,14 @@ try {
       assert.equal(v18State.hasOldCss, true, 'v18 キャッシュに旧版 catalog.css が入っていない');
 
       // 新版 HTML/CSS を配信しつつ v18 SW がまだ制御している初回読み込みを再現
-      serverMode = 'v19-first-load';
+      serverMode = 'v20-first-load';
       await page.reload();
       await page.waitForFunction(() => typeof CARDS !== 'undefined' && CARDS.length && typeof REG !== 'undefined' && REG);
       const cachesOnFirstLoad = await page.evaluate(() => caches.keys());
       assert.deepEqual(cachesOnFirstLoad, ['dmc08-v18-network-first-shell'], '初回更新表示は v18 SW 制御下であるべき');
 
       await openCard(page, REPORTED_CARD);
-      const closeCheck = await assertCloseReachable(page, 'SW v18→v19 初回更新表示');
+      const closeCheck = await assertCloseReachable(page, 'SW v18→v20 初回更新表示');
       const scrollCheck = await page.evaluate(() => {
         const s = document.getElementById('detailScroll');
         const before = { scrollHeight: s.scrollHeight, clientHeight: s.clientHeight, scrollTop: s.scrollTop };
@@ -534,20 +696,20 @@ try {
         return { ...before, scrolledTop: s.scrollTop };
       });
       assert.ok(scrollCheck.scrollHeight > scrollCheck.clientHeight && scrollCheck.scrolledTop > 0, `初回更新表示で本文がスクロールできない ${JSON.stringify(scrollCheck)}`);
-      await assertCloseReachable(page, 'SW v18→v19 初回更新表示・スクロール後');
+      await assertCloseReachable(page, 'SW v18→v20 初回更新表示・スクロール後');
       await saveScreenshot(page, 'sw-v18-first-load.png');
 
       // 背景タップで閉じられること（.detail-sheet-frame の pointer-events: none が効いている）
       await page.mouse.click(5, 5);
       assert.equal(await isOpen(page), false, '初回更新表示で背景タップで閉じられない');
 
-      // v19 SW へ更新後、catalog.css?v=19 がプリキャッシュされること
+      // v20 SW へ更新後、catalog.css?v=20 がプリキャッシュされること
       serverMode = 'current';
       await page.evaluate(() => {
         window.__swUpdated = false;
         const timer = setInterval(async () => {
           const names = await caches.keys();
-          if (names.includes('dmc08-v19-detail-sheet-swipe') && !names.includes('dmc08-v18-network-first-shell') &&
+          if (names.includes('dmc08-v20-detail-height') && !names.includes('dmc08-v18-network-first-shell') &&
               navigator.serviceWorker.controller?.state === 'activated') {
             window.__swUpdated = true;
             clearInterval(timer);
@@ -557,14 +719,14 @@ try {
       });
       await page.waitForFunction(() => window.__swUpdated === true);
       const precached = await page.evaluate(async ({ cssUrl, jsUrl }) => {
-        const cache = await caches.open('dmc08-v19-detail-sheet-swipe');
+        const cache = await caches.open('dmc08-v20-detail-height');
         return {
           hasVersionedCssCached: Boolean(await cache.match(cssUrl)),
           hasSwipeScriptCached: Boolean(await cache.match(jsUrl)),
         };
-      }, { cssUrl: base + '/css/catalog.css?v=19', jsUrl: base + '/js/detail-sheet-swipe.js?v=19' });
-      assert.equal(precached.hasVersionedCssCached, true, 'v19 SW に catalog.css?v=19 がプリキャッシュされていない');
-      assert.equal(precached.hasSwipeScriptCached, true, 'v19 SW に detail-sheet-swipe.js?v=19 がプリキャッシュされていない');
+      }, { cssUrl: base + '/css/catalog.css?v=20', jsUrl: base + '/js/detail-sheet-swipe.js?v=20' });
+      assert.equal(precached.hasVersionedCssCached, true, 'v20 SW に catalog.css?v=20 がプリキャッシュされていない');
+      assert.equal(precached.hasSwipeScriptCached, true, 'v20 SW に detail-sheet-swipe.js?v=20 がプリキャッシュされていない');
 
       assert.deepEqual(errors, []);
       results.push({ swFirstLoad: { closeRect: closeCheck.rect, scrollCheck, ...precached } });

@@ -78,13 +78,31 @@ body.catalog-page { height: 100vh; height: 100dvh; min-height: 0; overflow: hidd
  */
 .catalog-page .detail-sheet-frame { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; pointer-events: none; }
 .catalog-page .detail-sheet {
+  --supports-sheet-height: 1;
   pointer-events: auto;
   max-height: 85vh;
   max-height: min(85vh, calc(100% - 12px - env(safe-area-inset-top, 0px)));
   max-height: min(85dvh, calc(100% - 12px - env(safe-area-inset-top, 0px)));
 }
+.catalog-page #detailHeightToggle:not([hidden]) {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 44px;
+  margin: auto;
+  touch-action: pan-x pinch-zoom;
+}
+.catalog-page #detailHeightToggle:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.catalog-page #detailHeightToggle .detail-sheet-handle { margin: 0; }
+.catalog-page .detail-sheet[data-height="full"],
+.catalog-page .detail-sheet.is-resizing {
+  max-height: none;
+  height: var(--sheet-height, 100%);
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.catalog-page .detail-sheet[data-height="full"] { border-radius: 0; }
 .catalog-page .detail-sheet.is-dragging { will-change: transform; }
-.catalog-page .detail-sheet.is-settling { transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.catalog-page .detail-sheet.is-settling { transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), height 200ms ease-out; }
 .catalog-page #detailSheetHeader { overscroll-behavior-y: contain; }
 .catalog-page #mobileDetail[data-analytics-panel="card_detail"] #detailSheetHeader { touch-action: pan-x pinch-zoom; }
 .catalog-page .detail-sheet-handle { width: 40px; height: 4px; margin: 8px auto 4px; border-radius: 9999px; background: #d1d5db; }
