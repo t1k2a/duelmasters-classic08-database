@@ -111,6 +111,7 @@
       const end = next ? bounds.max : bounds.normal;
       setHeight(start, bounds.top);
       restoreTop = bounds.top;
+      settleScrollTop = null;
       if (full !== next) {
         full = next;
         applyMode();
@@ -124,6 +125,7 @@
       sheet.classList.add('is-settling');
       void sheet.offsetHeight;
       setHeight(end, bounds.top);
+      settleScrollTop = scroller.scrollTop;
       settleTimer = setTimeout(clearSettle, SETTLE_FALLBACK_MS);
     }
 
@@ -187,13 +189,19 @@
     }
 
     let restoreTop = null;
+    let settleScrollTop = null;
+    function onScroll() {
+      if (restoreTop !== null && scroller.scrollTop !== settleScrollTop) restoreTop = null;
+    }
     function clearSettle() {
       clearTimeout(settleTimer);
       settleTimer = 0;
+      const top = restoreTop !== null && (settleScrollTop === null || scroller.scrollTop === settleScrollTop) ? restoreTop : null;
+      restoreTop = null;
+      settleScrollTop = null;
       sheet.classList.remove('is-settling', 'is-resizing');
       sheet.style.removeProperty('--sheet-height');
-      if (restoreTop !== null) scroller.scrollTop = restoreTop;
-      restoreTop = null;
+      if (top !== null && scroller.scrollTop !== top) scroller.scrollTop = top;
     }
 
     function settle() {
@@ -358,6 +366,7 @@
     sheet.addEventListener('touchend', onTouchEnd, { passive: true });
     sheet.addEventListener('touchcancel', cancel, { passive: true });
     sheet.addEventListener('transitionend', onTransitionEnd);
+    scroller.addEventListener('scroll', onScroll, { passive: true });
 
     if (overlay && frame) {
       if (window.visualViewport) {

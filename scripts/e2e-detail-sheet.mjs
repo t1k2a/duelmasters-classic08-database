@@ -419,7 +419,13 @@ try {
     await page.keyboard.press('Enter');
     assert.equal((await check('normal')).scroll, 100);
     await page.keyboard.press('Space');
-    await check('full');
+    await page.evaluate(() => {
+      const sheet = document.getElementById('detailSheet');
+      const scroller = document.getElementById('detailScroll');
+      if (!sheet.classList.contains('is-settling')) throw new Error('高さ遷移中に is-settling が付与されていない');
+      scroller.scrollTop = 180;
+    });
+    assert.equal((await check('full')).scroll, 180);
     assert.ok(await toggle.evaluate(el => document.activeElement === el));
     await page.locator('#detailRecipeButton button').click();
     await page.locator('#mobileDetail[data-analytics-panel=recipe]').waitFor();
